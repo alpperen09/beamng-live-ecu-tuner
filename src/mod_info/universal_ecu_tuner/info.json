@@ -1,0 +1,7 @@
+{
+  "tagid": "universal_ecu_tuner",
+  "title": "Universal ECU Tuning System (Beta)",
+  "version_string": "0.0-beta",
+  "author": "alpperen09",
+  "description": "[BETA v0.0] Universal auto-calibrating ECU tuning system for BeamNG.drive v0.40+. Supports Stock, Stage 1/2/3, and Custom engine maps across stock and modded NA, Turbo, Supercharged, Twincharged, and Diesel vehicles with per-gear boost control, live dyno comparison, realistic wear, fuel consumption, thermal protection, and persistent vehicle profiles."
+}

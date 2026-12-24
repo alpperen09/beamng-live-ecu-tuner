@@ -1,0 +1,9 @@
+# Build artifacts (uploaded via GitHub Releases)
+dist/
+
+# Python / OS / temporary test bundles
+__pycache__/
+*.py[cod]
+tests/_bundled_suite.lua
+.DS_Store
+Thumbs.db

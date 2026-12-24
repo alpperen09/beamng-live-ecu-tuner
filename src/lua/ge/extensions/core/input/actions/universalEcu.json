@@ -1,0 +1,18 @@
+{
+  "universalEcu_cycleStage": {
+    "cat": "vehicle",
+    "order": 91.1,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.cycleStage() end",
+    "title": "Universal ECU: Cycle Tuning Stage",
+    "desc": "Cycles the active vehicle between Stock, Stage 1, Stage 2, and Stage 3 ECU maps."
+  },
+  "universalEcu_toggleStock": {
+    "cat": "vehicle",
+    "order": 91.2,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.toggleStockTuned() end",
+    "title": "Universal ECU: Toggle Stock / Tuned",
+    "desc": "Instantly toggles between Stock factory map and the last active tuned stage."
+  }
+}

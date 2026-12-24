@@ -1,0 +1,25 @@
+{
+  "domElement": "<universal-ecu-tuner></universal-ecu-tuner>",
+  "name": "Universal ECU Tuner",
+  "appName": "universalEcuTuner",
+  "types": [
+    "ui.apps.categories.vehicle_control",
+    "ui.apps.categories.vehicle_info",
+    "ui.apps.categories.telemetry"
+  ],
+  "description": "Auto-calibrating Universal ECU Tuning System with Stock/Stage 1-3/Custom maps, per-gear boost control, live gauges, dyno comparison, wear, fuel & thermal protection.",
+  "css": {
+    "left": "24px",
+    "top": "64px",
+    "width": "540px",
+    "height": "620px",
+    "min-width": "420px",
+    "min-height": "220px"
+  },
+  "author": "alpperen09",
+  "version": "0.0-beta",
+  "directive": "universalEcuTuner",
+  "category": "Vehicle Control",
+  "isAuxiliary": false,
+  "interactive": "yes"
+}
