@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/BEAMNG.DRIVE-v0.40%2B-0078D7?style=for-the-badge&logo=steam&logoColor=white)
 ![License](https://img.shields.io/badge/LICENSE-MIT-2EA043?style=for-the-badge&logo=github&logoColor=white)
 ![Tests](https://img.shields.io/badge/TESTS-169_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
-![Version](https://img.shields.io/badge/VERSION-v1.2.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
+![Version](https://img.shields.io/badge/VERSION-v1.1.1-F97316?style=for-the-badge&logo=rocket&logoColor=white)
 
 <h3>BeamNG.drive v0.40+ için Evrensel, Otomatik Kalibreli Canlı ECU Tuning Sistemi</h3>
 
@@ -33,7 +33,7 @@
 
 ## Nedir?
 
-**BeamNG Live ECU Tuner (`v1.2.0`)**, BeamNG.drive'ın gerçek powertrain, termal ve FMOD ses motorunu doğrudan canlı olarak kalibre eden **evrensel, hepsi-bir-arada** bir ECU tuning modudur. Orijinal oyun dosyalarına dokunmadan; stok ve modlu **atmosferik (NA)**, **turbo benzinli**, **turbo dizel**, **atmosferik dizel**, **süperşarjlı** *(Roots / Screw / Centrifugal)* ve **çift beslemeli (Twincharged)** tüm içten yanmalı araçlarda otomatik çalışır.
+**BeamNG Live ECU Tuner (`v1.1.1`)**, BeamNG.drive'ın gerçek powertrain, termal ve FMOD ses motorunu doğrudan canlı olarak kalibre eden **evrensel, hepsi-bir-arada** bir ECU tuning modudur. Orijinal oyun dosyalarına dokunmadan; stok ve modlu **atmosferik (NA)**, **turbo benzinli**, **turbo dizel**, **atmosferik dizel**, **süperşarjlı** *(Roots / Screw / Centrifugal)* ve **çift beslemeli (Twincharged)** tüm içten yanmalı araçlarda otomatik çalışır.
 
 Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika güç/tork eğrisini, turbo harita kapasitesini, mekanik tork limitini, fiziksel devir sınırını ve blok malzemesini analiz ederek **araca özel Stage 1 / Stage 2 / Stage 3 kalibrasyonu** üretir. **Yerleşik Anti-Lag (ALS), 2-Step Launch Control ve Rolling Anti-Lag** motoru doğrudan tek ZIP paketine dahildir; ekstra bir mod kurulumu gerektirmez.
 
@@ -223,7 +223,7 @@ Bu moddaki yerleşik **Anti-Lag, 2-Step Launch Control ve Rolling Anti-Lag** mot
 <details>
 <summary><strong>Anti-Lag için ayrı olarak <code>beamng-als</code> kurmam gerekiyor mu? Önceden kurduysam ne yapmalıyım?</strong></summary>
 
-- Hayır! `v1.2.0` itibarıyla Anti-Lag, 2-Step Launch ve Rolling ALS motoru doğrudan `universal_ecu_tuner.zip` içinde yerleşiktir. Tek ZIP kurmanız yeterlidir.
+- Hayır! `v1.1.1` itibarıyla Anti-Lag, 2-Step Launch ve Rolling ALS motoru doğrudan `universal_ecu_tuner.zip` içinde yerleşiktir. Tek ZIP kurmanız yeterlidir.
 - Daha önce ayrı olarak `universal_antilag_als.zip` kurduysanız, `Y / U / Shift+U / Alt+K / Alt+J` tuşlarının çift tetiklenmemesi için **Repository → Mods Manager** menüsünden `universal_antilag_als` modunu devre dışı bırakın.
 </details>
 
@@ -264,11 +264,12 @@ Gelecek sürümler (`v1.2+`) için planlanan özellikler:
 ## Sürüm Geçmişi (Changelog)
 
 <details open>
-<summary><strong>v1.2.0</strong> — Hepsi-Bir-Arada Yerleşik Anti-Lag Sürümü (Güncel)</summary>
+<summary><strong>v1.1.1</strong> — Hepsi-Bir-Arada Yerleşik Anti-Lag & Mod Manager İkon Sürümü (Güncel)</summary>
 
 - Kardeş proje [**`beamng-als`**](https://github.com/alpperen09/beamng-als) tabanlı **Anti-Lag (Street / Sport / Rally WRC), 2-Step Launch Control ve Rolling Anti-Lag** motoru doğrudan tek proje ve tek ZIP paketi (`universal_ecu_tuner.zip`) içine yerleşik modül (`antiLag.lua`) olarak entegre edildi — artık ayrı mod kurulumu gerekmiyor.
 - 6 Anti-Lag kısayolu (`Y`, `Shift+Y`, `U`, `Shift+U`, `Alt+K`, `Alt+J`) doğrudan `universalEcu` aksiyonlarına ve varsayılan klavye haritasına birleştirildi; tüm ALS aksiyonları için TR/EN yerel BeamNG ikonlu bildirimler eklendi.
 - Stage/Custom/Yakıt değişimlerinde ALS hedef boost ve 2-Step üst devir limiti otomatik senkronize edilir; Cold Guard ve Termal Koruma boost kısmasıyla çakışmasız işbirliği yapar; seçili ALS modu ve 2-Step devri araç profiline (`profiles.json`) kalıcı kaydedilir.
+- BeamNG.drive Mod Manager görünümü için özel 512×512 motorsport ECU ikonu (`mod_info/UECUTUNER/icon.jpg`), alfasayısal `UECUTUNER` kimliği, başlık, kısa açıklama (`tag_line`) ve detay sayfası eklendi.
 - `169 / 169` gerçek BeamNG.drive v0.40 LuaJIT motor & Anti-Lag fiziği testi doğrulandı.
 </details>
 

@@ -98,7 +98,7 @@ local function buildFullStatePayload()
 
   return {
     supported = true,
-    version = "1.2.0",
+    version = "1.1.1",
     vehicleId = obj and obj:getId() or -1,
     engineName = b.engineName,
     engines = engineNames,

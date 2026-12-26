@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/BEAMNG.DRIVE-v0.40%2B-0078D7?style=for-the-badge&logo=steam&logoColor=white)
 ![License](https://img.shields.io/badge/LICENSE-MIT-2EA043?style=for-the-badge&logo=github&logoColor=white)
 ![Tests](https://img.shields.io/badge/TESTS-169_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
-![Version](https://img.shields.io/badge/VERSION-v1.2.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
+![Version](https://img.shields.io/badge/VERSION-v1.1.1-F97316?style=for-the-badge&logo=rocket&logoColor=white)
 
 <h3>Universal Auto-Calibrating Live Powertrain ECU Tuning System for BeamNG.drive v0.40+</h3>
 
@@ -33,7 +33,7 @@
 
 ## Overview
 
-**BeamNG Live ECU Tuner (`v1.2.0`)** is a universal, all-in-one, physics-driven live ECU tuning mod for **BeamNG.drive v0.40+**. Without modifying any original game files, it automatically activates on stock and modded **Naturally Aspirated (NA) Petrol**, **Turbo Petrol**, **Turbo Diesel**, **NA Diesel**, **Supercharged** *(Roots / Screw / Centrifugal)*, and **Twincharged** combustion vehicles.
+**BeamNG Live ECU Tuner (`v1.1.1`)** is a universal, all-in-one, physics-driven live ECU tuning mod for **BeamNG.drive v0.40+**. Without modifying any original game files, it automatically activates on stock and modded **Naturally Aspirated (NA) Petrol**, **Turbo Petrol**, **Turbo Diesel**, **NA Diesel**, **Supercharged** *(Roots / Screw / Centrifugal)*, and **Twincharged** combustion vehicles.
 
 Rather than applying a flat global multiplier to every car, the built-in **Engine Analyzer & Stage Calibrator** inspects each vehicle's real engine architecture, factory torque curve, turbo map headroom, mechanical torque rating, physical RPM limit, and block material to compute **vehicle-specific Stage 1 / Stage 2 / Stage 3 tunes**. **Native Anti-Lag (ALS), 2-Step Launch Control, and Rolling Anti-Lag** are built directly into the single ZIP archive — no companion mod installation required.
 
@@ -223,7 +223,7 @@ The built-in **Anti-Lag, 2-Step Launch Control, and Rolling Anti-Lag** engine in
 <details>
 <summary><strong>Do I need to install <code>beamng-als</code> separately? What if I already had it installed?</strong></summary>
 
-- No! Starting with `v1.2.0`, the full Anti-Lag, 2-Step Launch, and Rolling ALS engine is natively built into `universal_ecu_tuner.zip`. Just install the single ZIP.
+- No! Starting with `v1.1.1`, the full Anti-Lag, 2-Step Launch, and Rolling ALS engine is natively built into `universal_ecu_tuner.zip`. Just install the single ZIP.
 - If you previously installed the standalone `universal_antilag_als.zip`, disable it in **Repository → Mods Manager** so `Y / U / Shift+U / Alt+K / Alt+J` do not trigger twice.
 </details>
 
@@ -264,11 +264,12 @@ Planned features for upcoming releases (`v1.2+`):
 ## Changelog
 
 <details open>
-<summary><strong>v1.2.0</strong> — All-in-One Built-In Anti-Lag Release (Latest)</summary>
+<summary><strong>v1.1.1</strong> — All-in-One Built-In Anti-Lag & Mod Manager Branding Release (Latest)</summary>
 
 - Natively unified the full **Anti-Lag (Street / Sport / Rally WRC), 2-Step Launch Control, and Rolling Anti-Lag** engine (based on sister project [**`beamng-als`**](https://github.com/alpperen09/beamng-als)) directly inside `universal_ecu_tuner.zip` (`antiLag.lua`) — zero external companion mod needed.
 - Unified all 6 ALS hotkeys (`Y`, `Shift+Y`, `U`, `Shift+U`, `Alt+K`, `Alt+J`) into `universalEcu` actions and the default keyboard map, with bilingual TR/EN native BeamNG icon toast notifications.
 - Automatic ALS target boost &amp; 2-Step RPM ceiling sync across Stage/Custom/Fuel changes, cooperative wastegate handling with Cold Guard &amp; Thermal Protection, and per-vehicle profile persistence (`profiles.json`).
+- Added custom 512×512 motorsport ECU icon (`mod_info/UECUTUNER/icon.jpg`), BeamNG-compliant alphanumeric `UECUTUNER` manifest ID, clean Mod Manager title, `tag_line`, and BBCode details page.
 - Verified **169 / 169** real BeamNG.drive v0.40 LuaJIT physics &amp; Anti-Lag integration tests.
 </details>
 

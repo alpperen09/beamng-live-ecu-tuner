@@ -2,9 +2,9 @@
   "tagid": "UECUTUNER",
   "title": "Universal ECU Tuning System",
   "tag_line": "Live ECU Tuner — Auto Stage 1-3, Built-In Anti-Lag, 2-Step, Exhaust & Dyno",
-  "version_string": "1.2.0",
-  "current_version_id": 120,
-  "resource_version_id": 120,
+  "version_string": "1.1.1",
+  "current_version_id": 111,
+  "resource_version_id": 111,
   "username": "alpperen09",
   "author": "alpperen09",
   "filename": "universal_ecu_tuner.zip",
@@ -16,6 +16,6 @@
   "rating_count": 0,
   "download_count": 0,
   "attachments": [],
-  "message": "[SIZE=5][B]Universal ECU Tuning System (v1.2.0)[/B][/SIZE]\n\nAll-in-one, auto-calibrating live powertrain ECU tuning suite for BeamNG.drive v0.40+. Works automatically across stock & modded Naturally Aspirated, Turbo Petrol, Turbo Diesel, NA Diesel, Supercharged, and Twincharged vehicles without modifying any vanilla files.\n\n[B]Core Features:[/B]\n[LIST]\n[*][B]Auto-Calibrating Stage 1 / 2 / 3 & Custom Map:[/B] Dynamically calibrated to each vehicle's torque curve, turbo map headroom, mechanical torque rating, and block material.\n[*][B]Built-In Anti-Lag (ALS), 2-Step Launch & Rolling ALS:[/B] Powered by sister project beamng-als — Street/Sport/Rally WRC modes, proportional partial-throttle spool, and hotkeys [B]Y[/B], [B]Shift+Y[/B], [B]U[/B], [B]Shift+U[/B], [B]Alt+K[/B], [B]Alt+J[/B].\n[*][B]Indestructible Engine & Indestructible Clutch:[/B] Prevents high-torque/over-rev engine blowups and manual/DCT/automatic clutch slip.\n[*][B]Advanced Rev Limiter (8 Styles incl. Limiter Delete):[/B] 2000Hz ignition/fuel cut characters and 8 native FMOD exhaust sound banks.\n[*][B]Aftermarket Exhaust Valve Controller:[/B] 6 modes & 4 live FMOD 5-band EQ tones.\n[*][B]Color-Coded Fuel & Purity Physics:[/B] Performance (Blue), Normal (Green), and Poor/Contaminated fuels (Red) with real knock & misfire physics.\n[*][B]Realistic Cold Start & Engine Wear / Oil Burning:[/B] Cold cranking, startup flare, oil consumption, blue exhaust smoke, and targeted repairs.\n[*][B]10-Tab Live UI App:[/B] Add via ESC -> UI Apps -> Universal ECU Tuner. Press [B]Alt+E[/B] to toggle full UI visibility.\n[/LIST]",
+  "message": "[SIZE=5][B]Universal ECU Tuning System (v1.1.1)[/B][/SIZE]\n\nAll-in-one, auto-calibrating live powertrain ECU tuning suite for BeamNG.drive v0.40+. Works automatically across stock & modded Naturally Aspirated, Turbo Petrol, Turbo Diesel, NA Diesel, Supercharged, and Twincharged vehicles without modifying any vanilla files.\n\n[B]Core Features:[/B]\n[LIST]\n[*][B]Auto-Calibrating Stage 1 / 2 / 3 & Custom Map:[/B] Dynamically calibrated to each vehicle's torque curve, turbo map headroom, mechanical torque rating, and block material.\n[*][B]Built-In Anti-Lag (ALS), 2-Step Launch & Rolling ALS:[/B] Powered by sister project beamng-als — Street/Sport/Rally WRC modes, proportional partial-throttle spool, and hotkeys [B]Y[/B], [B]Shift+Y[/B], [B]U[/B], [B]Shift+U[/B], [B]Alt+K[/B], [B]Alt+J[/B].\n[*][B]Indestructible Engine & Indestructible Clutch:[/B] Prevents high-torque/over-rev engine blowups and manual/DCT/automatic clutch slip.\n[*][B]Advanced Rev Limiter (8 Styles incl. Limiter Delete):[/B] 2000Hz ignition/fuel cut characters and 8 native FMOD exhaust sound banks.\n[*][B]Aftermarket Exhaust Valve Controller:[/B] 6 modes & 4 live FMOD 5-band EQ tones.\n[*][B]Color-Coded Fuel & Purity Physics:[/B] Performance (Blue), Normal (Green), and Poor/Contaminated fuels (Red) with real knock & misfire physics.\n[*][B]Realistic Cold Start & Engine Wear / Oil Burning:[/B] Cold cranking, startup flare, oil consumption, blue exhaust smoke, and targeted repairs.\n[*][B]10-Tab Live UI App:[/B] Add via ESC -> UI Apps -> Universal ECU Tuner. Press [B]Alt+E[/B] to toggle full UI visibility.\n[/LIST]",
   "description": "All-in-one universal auto-calibrating live ECU tuning system for BeamNG.drive v0.40+ with built-in Anti-Lag, 2-Step Launch, Rolling ALS, Indestructible Engine & Clutch, Advanced Rev Limiter (incl. Limiter Delete), Exhaust Valve Controller, Realistic Cold Start, Fuel & Purity physics, Engine Wear & Oil Burning, and Live Dyno."
 }
