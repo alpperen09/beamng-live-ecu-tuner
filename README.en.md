@@ -3,8 +3,8 @@
 ![BeamNG Live ECU Tuner](https://img.shields.io/badge/BEAMNG_LIVE_ECU_TUNER-E53935?style=for-the-badge&logo=speedtest&logoColor=white)
 ![Platform](https://img.shields.io/badge/BEAMNG.DRIVE-v0.40%2B-0078D7?style=for-the-badge&logo=steam&logoColor=white)
 ![License](https://img.shields.io/badge/LICENSE-MIT-2EA043?style=for-the-badge&logo=github&logoColor=white)
-![Tests](https://img.shields.io/badge/TESTS-144_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
-![Version](https://img.shields.io/badge/VERSION-v1.1.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
+![Tests](https://img.shields.io/badge/TESTS-169_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
+![Version](https://img.shields.io/badge/VERSION-v1.2.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
 
 <h3>Universal Auto-Calibrating Live Powertrain ECU Tuning System for BeamNG.drive v0.40+</h3>
 
@@ -33,9 +33,9 @@
 
 ## Overview
 
-**BeamNG Live ECU Tuner (`v1.1.0`)** is a universal, physics-driven live ECU tuning mod for **BeamNG.drive v0.40+**. Without modifying any original game files, it automatically activates on stock and modded **Naturally Aspirated (NA) Petrol**, **Turbo Petrol**, **Turbo Diesel**, **NA Diesel**, **Supercharged** *(Roots / Screw / Centrifugal)*, and **Twincharged** combustion vehicles.
+**BeamNG Live ECU Tuner (`v1.2.0`)** is a universal, all-in-one, physics-driven live ECU tuning mod for **BeamNG.drive v0.40+**. Without modifying any original game files, it automatically activates on stock and modded **Naturally Aspirated (NA) Petrol**, **Turbo Petrol**, **Turbo Diesel**, **NA Diesel**, **Supercharged** *(Roots / Screw / Centrifugal)*, and **Twincharged** combustion vehicles.
 
-Rather than applying a flat global multiplier to every car, the built-in **Engine Analyzer & Stage Calibrator** inspects each vehicle's real engine architecture, factory torque curve, turbo map headroom, mechanical torque rating, physical RPM limit, and block material to compute **vehicle-specific Stage 1 / Stage 2 / Stage 3 tunes**.
+Rather than applying a flat global multiplier to every car, the built-in **Engine Analyzer & Stage Calibrator** inspects each vehicle's real engine architecture, factory torque curve, turbo map headroom, mechanical torque rating, physical RPM limit, and block material to compute **vehicle-specific Stage 1 / Stage 2 / Stage 3 tunes**. **Native Anti-Lag (ALS), 2-Step Launch Control, and Rolling Anti-Lag** are built directly into the single ZIP archive — no companion mod installation required.
 
 ---
 
@@ -61,7 +61,7 @@ A 10-tab (5×2) live in-game AngularJS UI App supporting English & Turkish, PSI/
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/en/antilag.png" alt="ANTI-LAG Tab" width="100%">
-      <br><strong>ANTI-LAG</strong> — Integrated Street/Sport/Rally ALS, 2-Step Launch &amp; Rolling ALS
+      <br><strong>ANTI-LAG</strong> — Built-In Street/Sport/Rally ALS, 2-Step Launch &amp; Rolling ALS
     </td>
   </tr>
   <tr>
@@ -99,7 +99,7 @@ A 10-tab (5×2) live in-game AngularJS UI App supporting English & Turkish, PSI/
 | **2** | **`EXHAUST`** | Live **Advanced Rev Limiter** (8 cut styles + 8 FMOD sound banks + **`LIMITER DELETE`**) • Live **Aftermarket Exhaust Valve Controller** (6 modes + 4 EQ tones). |
 | **3** | **`FUEL`** | All fuels unified with color coding: **Blue (Performance / Race)**, **Green (Normal / Standard + Clean)**, and **Red (Low-Octane / Cetane + Aged / Dirty / Water-Mixed)**. |
 | **4** | **`MAP`** | Instant live-applying custom calibration sliders (Low/Mid/High RPM torque, global trim, turbo target boost &amp; spool, SC pulley &amp; bypass, rev limiter, throttle curve, AFR enrichment, overrun burble). |
-| **5** | **`ANTI-LAG`** | Seamless integration with [`beamng-als`](https://github.com/alpperen09/beamng-als) — live boost bar with target marker, Turbo RPM, EGT, `STREET / SPORT / RALLY WRC` modes, `2-Step Launch`, and `Rolling ALS [U]`. |
+| **5** | **`ANTI-LAG`** | **Built-in Anti-Lag, 2-Step Launch &amp; Rolling ALS** — zero extra mods needed; live boost bar with target marker, Turbo RPM, EGT, `STREET / SPORT / RALLY WRC` modes, `2-Step Launch [Shift+U]`, and `Rolling ALS [U]`. |
 | **6** | **`SYSTEM`** | Persistent per-vehicle profiles (`profiles.json`) management and `Alt + E` toggle hotkey indicator. |
 | **7** | **`COLD START`** | **Realistic Cold Start** toggles, ambient climate selector (`Auto / 16°C / 4°C / -10°C`), cold soak triggers, and live cold-engine telemetry. |
 | **8** | **`WEAR`** | Piston rings/compression, rod/crank bearings, plugs/injectors, turbo/SC seals • Real oil system &amp; viscosity (`5W-30 / 5W-40 / 10W-60`), blue oil smoke, targeted maintenance, and real fault presets. |
@@ -108,6 +108,9 @@ A 10-tab (5×2) live in-game AngularJS UI App supporting English & Turkish, PSI/
 
 ### Real BeamNG v0.40 Physics & FMOD Audio Systems
 
+- **Built-In Anti-Lag (ALS), 2-Step Launch &amp; Rolling Anti-Lag:**
+  - `STREET (~56%)`, `SPORT (~78%)`, and `RALLY WRC (~95%)` maps; 2000Hz closed-loop spark cut, analytical feedforward + PID turbo boost targeting, authentic exhaust bangs/flames on petrol, and dense zero-flame black soot smoke on diesels.
+  - Proportional partial-throttle boost scaling above a `20%` deadzone on `U` (Rolling ALS / Instant 2-Step) and `Shift + U` (2-Step Launch Control), automatic target boost &amp; RPM sync across Stage/Fuel changes, and cooperative wastegate coordination with Cold Guard &amp; Thermal Protection.
 - **`Indestructible Engine` &amp; `Indestructible Clutch`:**
   - **Indestructible Engine:** Prevents catastrophic over-torque (`maxTorqueRating` / `overTorqueDamage`), over-rev (`maxPhysicalAV` / `overRevDamage`), and thermal meltdown blowups while pausing stress wear; cleanly restores factory limits when turned off.
   - **Indestructible Clutch:** Automatically detects **Manual (`frictionClutch`)**, **Centrifugal (`centrifugalClutch`)**, **Dual-Clutch (`dctGearbox`)**, and **Automatic (`torqueConverter`)** drivetrains, raises finite torque capacity + recalculates `calculateInertia()` spring angles (preventing slip and overheating with zero `NaN` on disengage), and restores exact OEM specs when off.
@@ -160,20 +163,15 @@ Measured directly inside BeamNG.drive v0.40's real `combustionEngine.lua` & `tur
 
 ---
 
-## Companion Mod & Mod Compatibility
+## Sister Mod & Mod Compatibility
 
-### Universal Anti-Lag System (`beamng-als`) Integration
+### Sister Mod: Universal Anti-Lag System (`beamng-als`)
 
-Designed for native co-existence with sibling project [**Universal Anti-Lag System (`beamng-als`)**](https://github.com/alpperen09/beamng-als). When `universal_antilag_als.zip` is installed and enabled, all live ALS controls unlock inside the **`ANTI-LAG`** tab (with zero wastegate or rev-limiter conflicts between ECU and ALS):
+The built-in **Anti-Lag, 2-Step Launch Control, and Rolling Anti-Lag** engine inside this mod is based on our sister project [**Universal Anti-Lag System (`beamng-als`)**](https://github.com/alpperen09/beamng-als) and is natively unified inside **`universal_ecu_tuner.zip`**.
 
-| ALS Hotkey | Function |
-| :--- | :--- |
-| **`Y`** | Toggle Anti-Lag ON / OFF |
-| **`Shift + Y`** | Cycle Mode (`STREET → SPORT → RALLY WRC`) |
-| **`U`** *(hold + throttle > 20%)* | **Rolling Anti-Lag** while moving / Proportional **Instant 2-Step Spool** while stationary |
-| **`Shift + U`** | Toggle 2-Step Launch Control ON / OFF *(works on NA vehicles too)* |
-| **`Alt + K`** / **`Alt + J`** | Increase / Decrease 2-Step Launch RPM (`±250 RPM`) |
-
+- **All-in-One Single ZIP:** `universal_ecu_tuner.zip` runs every ECU and Anti-Lag / 2-Step / Rolling ALS feature out of the box — no separate `beamng-als` installation is required.
+- **Want Standalone Anti-Lag Only?** If you prefer Anti-Lag without full ECU tuning, check out the standalone sister project [**`beamng-als`**](https://github.com/alpperen09/beamng-als).
+- **Upgrading From Standalone `beamng-als`:** If you previously installed `universal_antilag_als.zip`, disable it in **Repository → Mods Manager** so the shared hotkeys do not double-fire.
 - **Modded Vehicles & Engine Packs:** Never touches vanilla files (loads dynamically via `lua/vehicle/extensions/auto/`), ensuring full compatibility with custom vehicles and modded engine packs using BeamNG's `combustionEngine`.
 
 ---
@@ -195,8 +193,13 @@ Designed for native co-existence with sibling project [**Universal Anti-Lag Syst
 | Key / Menu | Action | Notes |
 | :--- | :--- | :--- |
 | **`Alt + E`** | **Completely Hide / Restore Universal ECU UI** | Default binding (rebindable in BeamNG Controls) |
+| **`Y`** | **Toggle Anti-Lag (ALS) ON / OFF** | Built-in — active on turbocharged vehicles |
+| **`Shift + Y`** | **Cycle Anti-Lag Mode** (`STREET → SPORT → RALLY WRC`) | Selected mode persists in vehicle profile |
+| **`U`** *(hold + throttle > 20%)* | **Rolling Anti-Lag** *(moving)* / **Instant 2-Step Spool** *(stationary)* | Proportional throttle-mapped boost + 2000Hz RPM lock |
+| **`Shift + U`** | **Toggle 2-Step Launch Control ON / OFF** | Works on NA &amp; supercharged vehicles too |
+| **`Alt + K`** / **`Alt + J`** | **2-Step Launch RPM `+250` / `-250`** | Ceiling expands automatically with tuned redline |
 | **Header `-` / `+`** | Collapse / expand lower tabs (keeps live gauges as compact HUD) | Saved persistently |
-| **Radial Menu (`E`)** | `ECU Tuning` → Quick Stage, Exhaust Valve, Cold Start | Available on all ICE vehicles |
+| **Radial Menu (`E`)** | `ECU Tuning` → Quick Stage, Anti-Lag, 2-Step, Exhaust Valve, Cold Start | Available on all ICE vehicles |
 | **Controls → Vehicle** | `Cycle Tuning Stage`, `Toggle Stock/Tuned`, `Cycle Exhaust Valve`, `Cycle Rev Limiter Sound` | Optional custom bindings |
 
 ---
@@ -218,9 +221,10 @@ Designed for native co-existence with sibling project [**Universal Anti-Lag Syst
 </details>
 
 <details>
-<summary><strong>The <code>ANTI-LAG</code> tab says "Mod Not Detected"?</strong></summary>
+<summary><strong>Do I need to install <code>beamng-als</code> separately? What if I already had it installed?</strong></summary>
 
-- The `ANTI-LAG` tab controls the optional companion mod [**beamng-als**](https://github.com/alpperen09/beamng-als) (`universal_antilag_als.zip`). Once installed and enabled in Mods Manager, click **`RE-CHECK ALS MOD`**.
+- No! Starting with `v1.2.0`, the full Anti-Lag, 2-Step Launch, and Rolling ALS engine is natively built into `universal_ecu_tuner.zip`. Just install the single ZIP.
+- If you previously installed the standalone `universal_antilag_als.zip`, disable it in **Repository → Mods Manager** so `Y / U / Shift+U / Alt+K / Alt+J` do not trigger twice.
 </details>
 
 <details>
@@ -260,7 +264,16 @@ Planned features for upcoming releases (`v1.2+`):
 ## Changelog
 
 <details open>
-<summary><strong>v1.1.0</strong> — Stable Release (Latest)</summary>
+<summary><strong>v1.2.0</strong> — All-in-One Built-In Anti-Lag Release (Latest)</summary>
+
+- Natively unified the full **Anti-Lag (Street / Sport / Rally WRC), 2-Step Launch Control, and Rolling Anti-Lag** engine (based on sister project [**`beamng-als`**](https://github.com/alpperen09/beamng-als)) directly inside `universal_ecu_tuner.zip` (`antiLag.lua`) — zero external companion mod needed.
+- Unified all 6 ALS hotkeys (`Y`, `Shift+Y`, `U`, `Shift+U`, `Alt+K`, `Alt+J`) into `universalEcu` actions and the default keyboard map, with bilingual TR/EN native BeamNG icon toast notifications.
+- Automatic ALS target boost &amp; 2-Step RPM ceiling sync across Stage/Custom/Fuel changes, cooperative wastegate handling with Cold Guard &amp; Thermal Protection, and per-vehicle profile persistence (`profiles.json`).
+- Verified **169 / 169** real BeamNG.drive v0.40 LuaJIT physics &amp; Anti-Lag integration tests.
+</details>
+
+<details>
+<summary><strong>v1.1.0</strong> — Stable Release</summary>
 
 - Added real BeamNG physics **`Indestructible Engine`** and **`Indestructible Clutch`** *(Manual/DCT/Auto/Centrifugal)* shields in `TUNING`.
 - Added real **`LIMITER DELETE`** as the 8th option in Advanced Rev Limiter (`EXHAUST`).
@@ -300,13 +313,14 @@ src/
 │           ├── stageCalibrator.lua                  # Per-vehicle Stage 1–3 auto-calibration
 │           ├── ecuRuntime.lua                       # Live torqueCurve, boost, Indestructible Engine/Clutch
 │           ├── advancedRevLimiter.lua               # 2000Hz 8-style rev limiter + Limiter Delete + FMOD SFX
+│           ├── antiLag.lua                          # Built-in 2000Hz Anti-Lag, 2-Step Launch & Rolling ALS
 │           ├── exhaustValve.lua                     # 6-mode exhaust valve + FMOD 5-band EQ
 │           ├── coldStart.lua                        # Realistic cold start & Cold Engine Guard
 │           ├── raceFuel.lua                         # Performance/Normal/Poor fuel & purity physics
 │           ├── wearAndThermals.lua                  # Thermal protection, oil burning, wear & knock
 │           └── telemetry.lua                        # Live telemetry, Dyno & road benchmarks
 ├── settings/inputmaps/
-│   └── keyboard_universal_ecu_tuner.json            # Default Alt+E keyboard map
+│   └── keyboard_universal_ecu_tuner.json            # Default Alt+E & 6 Anti-Lag keyboard bindings
 └── ui/modules/apps/UniversalEcuTuner/
     ├── app.js                                       # 10-tab AngularJS + Canvas live UI App
     └── app.json                                     # BeamNG UI App manifest
@@ -314,10 +328,10 @@ src/
 
 ### Automated Physics Test Suite & Build
 
-Verified inside BeamNG.drive v0.40's real LuaJIT 5.1 engine against native `combustionEngine.lua`, `turbocharger.lua`, `supercharger.lua`, `combustionEngineThermals.lua`, `frictionClutch.lua`, `dctGearbox.lua`, and `torqueConverter.lua` (**144 automated tests passing**):
+Verified inside BeamNG.drive v0.40's real LuaJIT 5.1 engine against native `combustionEngine.lua`, `turbocharger.lua`, `supercharger.lua`, `combustionEngineThermals.lua`, `frictionClutch.lua`, `dctGearbox.lua`, `torqueConverter.lua`, and `controlSystems.lua` (**169 automated tests passing**):
 
 ```bash
-# Run full real BeamNG.drive v0.40 LuaJIT + powertrain physics test suite (144/144)
+# Run full real BeamNG.drive v0.40 LuaJIT + powertrain & Anti-Lag test suite (169/169)
 python tests/run_tests.py
 
 # Build install-ready mod archive (dist/universal_ecu_tuner.zip)

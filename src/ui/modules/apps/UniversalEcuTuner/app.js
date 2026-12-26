@@ -4,7 +4,7 @@ angular.module('beamng.apps')
   const I18N = {
     en: {
       title: 'UNIVERSAL ECU',
-      subtitle: 'AUTO-CALIBRATING POWERTRAIN TUNER v1.1',
+      subtitle: 'AUTO-CALIBRATING POWERTRAIN TUNER v1.2',
       tabSystem: 'SYSTEM',
       tabStages: 'TUNING',
       tabCustom: 'MAP',
@@ -219,9 +219,6 @@ angular.module('beamng.apps')
       ind_supercharged: 'SUPERCHARGED',
       ind_twincharged: 'TWINCHARGED',
       alsTitle: 'ANTI-LAG SYSTEM (ALS)',
-      alsNotDetectedTitle: 'Universal Anti-Lag (ALS) Mod Not Detected',
-      alsNotDetectedDesc: 'Install and enable universal_antilag_als.zip to control Street/Sport/Rally Anti-Lag, 2-Step Launch Control, and Rolling ALS directly from this tab.',
-      alsRecheck: 'RE-CHECK ALS MOD',
       alsControlsTitle: 'ANTI-LAG MODE & BOOST TARGET',
       alsOnBtn: 'ALS ON',
       alsOffBtn: 'ALS OFF',
@@ -276,7 +273,7 @@ angular.module('beamng.apps')
     },
     tr: {
       title: 'UNIVERSAL ECU',
-      subtitle: 'OTOMATİK KALİBRELİ MOTOR TUNİNG v1.1',
+      subtitle: 'OTOMATİK KALİBRELİ MOTOR TUNİNG v1.2',
       tabSystem: 'SİSTEM',
       tabStages: 'TUNING',
       tabCustom: 'MAP',
@@ -491,9 +488,6 @@ angular.module('beamng.apps')
       ind_supercharged: 'SÜPERŞARJLI',
       ind_twincharged: 'ÇİFT BESLEMELİ',
       alsTitle: 'ANTI-LAG SİSTEMİ (ALS)',
-      alsNotDetectedTitle: 'Universal Anti-Lag (ALS) Modu Algılanmadı',
-      alsNotDetectedDesc: 'Street/Sport/Rally Anti-Lag, 2-Step Launch Control ve Rolling ALS özelliklerini bu sekmeden yönetmek için universal_antilag_als.zip modunun aktif olması gerekir.',
-      alsRecheck: 'ALS MODUNU KONTROL ET',
       alsControlsTitle: 'ANTI-LAG MODU & HEDEF BOOST',
       alsOnBtn: 'ALS AÇIK',
       alsOffBtn: 'ALS KAPALI',
@@ -1100,7 +1094,7 @@ angular.module('beamng.apps')
               ng-class="fuelBadgeClass()"
               ng-click="setTab('fuel')">{{ ecu.raceFuel.profile.rating }}</span>
         <span class="uecu-badge red" style="cursor:pointer;"
-              ng-if="ecu.supported && als.connected && (als.data.isEnabled || als.data.launchEnabled || als.data.manualHold)"
+              ng-if="ecu.supported && (als.data.isEnabled || als.data.launchEnabled || als.data.manualHold)"
               ng-click="setTab('als')">{{ alsHeaderBadgeText() }}</span>
       </div>
       <div class="uecu-sub" ng-if="ecu.supported">
@@ -1203,7 +1197,7 @@ angular.module('beamng.apps')
     <div class="uecu-tab" ng-class="{active: ui.tab === 'pro'}" ng-click="setTab('pro')">{{ tr('tabPro') }}</div>
     <div class="uecu-tab" ng-class="{'active': ui.tab === 'fuel', 'fuel-perf-dot': ui.tab !== 'fuel' && fuelCategory() === 'perf', 'fuel-normal-dot': ui.tab !== 'fuel' && fuelCategory() === 'normal', 'fuel-poor-dot': ui.tab !== 'fuel' && fuelCategory() === 'poor'}" ng-click="setTab('fuel')">{{ tr('tabFuel') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'custom'}" ng-click="setTab('custom')">{{ tr('tabCustom') }}</div>
-    <div class="uecu-tab" ng-class="{active: ui.tab === 'als', 'als-live': als.connected && (als.data.isEnabled || als.data.launchEnabled || als.data.manualHold)}" ng-click="setTab('als')">{{ tr('tabAls') }}</div>
+    <div class="uecu-tab" ng-class="{active: ui.tab === 'als', 'als-live': als.data.isEnabled || als.data.launchEnabled || als.data.manualHold}" ng-click="setTab('als')">{{ tr('tabAls') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'system'}" ng-click="setTab('system')">{{ tr('tabSystem') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'cold', 'ice-dot': ui.tab !== 'cold' && tel.coldPhase && tel.coldPhase !== 'warm'}" ng-click="setTab('cold')">{{ tr('tabCold') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'wear', 'warn-dot': tel.activeFaults && tel.activeFaults.length > 0}" ng-click="setTab('wear')">{{ tr('tabWear') }}</div>
@@ -1686,17 +1680,10 @@ angular.module('beamng.apps')
       </div>
     </div>
 
-    <!-- ==================== TAB 5: INTEGRATED ANTI-LAG SYSTEM (ALS) & 2-STEP ==================== -->
+    <!-- ==================== TAB 5: NATIVE ANTI-LAG SYSTEM (ALS) & 2-STEP ==================== -->
     <div ng-if="ui.tab === 'als'" style="display:flex; flex-direction:column; gap:8px;">
-      <div class="uecu-panel" ng-if="!als.connected" style="text-align:center; padding:16px 12px; gap:8px;">
-        <strong style="color:#fff; font-size:12px;">{{ tr('alsNotDetectedTitle') }}</strong>
-        <div style="color:#8f9fb8; font-size:10.5px;">{{ tr('alsNotDetectedDesc') }}</div>
-        <button class="uecu-btn primary" style="max-width:210px; margin:4px auto 0 auto;" ng-click="refreshAls()">{{ tr('alsRecheck') }}</button>
-      </div>
-
-      <div ng-if="als.connected" style="display:flex; flex-direction:column; gap:8px;">
-        <!-- 1. LIVE ALS BOOST, TARGET MARKER & TELEMETRY -->
-        <div class="uecu-panel">
+      <!-- 1. LIVE ALS BOOST, TARGET MARKER & TELEMETRY -->
+      <div class="uecu-panel">
           <div class="uecu-panel-hdr">
             <div style="display:flex; align-items:center; gap:6px;">
               <span class="uecu-als-dot" ng-style="{'background': als.view.dotColor, 'box-shadow': als.view.dotGlow}"></span>
@@ -1828,7 +1815,6 @@ angular.module('beamng.apps')
             <span ng-if="als.data.manualHold" style="font-weight:800;">&#9889; {{ tr('alsRollingLocked') }} <span ng-if="als.data.rollingRPM > 0">@ {{ als.data.rollingRPM }} RPM</span></span>
           </div>
         </div>
-      </div>
     </div>
 
     <!-- ==================== TAB 6: SOUND, VALVE & COLD START ==================== -->
@@ -2255,9 +2241,8 @@ angular.module('beamng.apps')
       scope.gearIndices = [1, 2, 3, 4, 5, 6];
       scope.savedProfiles = [];
 
-      // Integrated Universal Anti-Lag System (ALS) live state
+      // Native Anti-Lag System (ALS) & 2-Step live state (synced directly from UniversalEcuState / UniversalEcuTelemetry)
       scope.als = {
-        connected: false,
         launchRpmDraft: 4000,
         data: {
           hasCombustion: false,
@@ -2733,43 +2718,38 @@ angular.module('beamng.apps')
       scope.refreshVehicle = function () {
         runGeLua('if extensions.universalEcuManager then extensions.universalEcuManager.requestManagerData() end');
         runVlua('if extensions.universalEcu then extensions.universalEcu.requestState() end');
-        runVlua('if extensions.antiLagSystem then extensions.antiLagSystem.requestState() end');
       };
 
-      // ==================== INTEGRATED ALS ACTIONS ====================
-      scope.refreshAls = function () {
-        runVlua('if extensions.antiLagSystem then extensions.antiLagSystem.requestState() end');
-      };
-
+      // ==================== NATIVE ANTI-LAG & 2-STEP ACTIONS ====================
       scope.toggleAls = function () {
-        runVlua('if extensions.antiLagSystem then extensions.antiLagSystem.toggleEnabled() end');
+        runVlua('if extensions.universalEcu then extensions.universalEcu.toggleAls() end');
       };
 
       scope.cycleAlsMode = function () {
-        runVlua('if extensions.antiLagSystem then extensions.antiLagSystem.cycleMode() end');
+        runVlua('if extensions.universalEcu then extensions.universalEcu.cycleAlsMode() end');
       };
 
       scope.setAlsMode = function (modeId) {
-        runVlua(`if extensions.antiLagSystem then extensions.antiLagSystem.setMode(${JSON.stringify(modeId)}) end`);
+        runVlua(`if extensions.universalEcu then extensions.universalEcu.setAlsMode(${JSON.stringify(modeId)}) end`);
       };
 
       scope.toggleAlsLaunch = function () {
-        runVlua('if extensions.antiLagSystem then extensions.antiLagSystem.toggleLaunchControl() end');
+        runVlua('if extensions.universalEcu then extensions.universalEcu.toggleAlsLaunch() end');
       };
 
       scope.changeAlsRpm = function (delta) {
-        runVlua(`if extensions.antiLagSystem then extensions.antiLagSystem.changeLaunchRPM(${Number(delta) || 0}) end`);
+        runVlua(`if extensions.universalEcu then extensions.universalEcu.changeAlsLaunchRPM(${Number(delta) || 0}) end`);
       };
 
       scope.applyAlsLaunchRpm = function () {
         const rpm = Number(scope.als.launchRpmDraft);
         if (!Number.isFinite(rpm)) return;
-        runVlua(`if extensions.antiLagSystem then extensions.antiLagSystem.setLaunchRPM(${rpm}, true) end`);
+        runVlua(`if extensions.universalEcu then extensions.universalEcu.setAlsLaunchRPM(${rpm}, true) end`);
         if (alsRpmTimer) $timeout.cancel(alsRpmTimer);
         alsRpmTimer = $timeout(function () {
           const finalRpm = Number(scope.als.launchRpmDraft);
           if (Number.isFinite(finalRpm)) {
-            runVlua(`if extensions.antiLagSystem then extensions.antiLagSystem.setLaunchRPM(${finalRpm}, false) end`);
+            runVlua(`if extensions.universalEcu then extensions.universalEcu.setAlsLaunchRPM(${finalRpm}, false) end`);
           }
         }, 260);
       };
@@ -3206,6 +3186,10 @@ angular.module('beamng.apps')
           }
           if (data.exhaustValve) scope.tel.valveOpenPct = data.exhaustValve.openPct;
           if (data.coldStart) scope.tel.coldPhase = data.coldStart.phase;
+          if (data.antiLag) {
+            Object.assign(scope.als.data, data.antiLag);
+            refreshAlsView();
+          }
           syncDraftsFromState();
           if (scope.ui.tab === 'dyno') $timeout(drawStaticDyno, 25);
         });
@@ -3215,6 +3199,10 @@ angular.module('beamng.apps')
         scope.$evalAsync(function () {
           if (!data) return;
           Object.assign(scope.tel, data);
+          if (data.antiLag) {
+            Object.assign(scope.als.data, data.antiLag);
+            refreshAlsView();
+          }
           if (scope.ui.tab === 'dyno') drawLiveRpmCursor();
         });
       });
@@ -3248,24 +3236,13 @@ angular.module('beamng.apps')
         });
       });
 
-      scope.$on('AntiLagSystemState', function (_, payload) {
-        scope.$evalAsync(function () {
-          if (!payload) return;
-          scope.als.connected = true;
-          Object.assign(scope.als.data, payload);
-          refreshAlsView();
-        });
-      });
-
       scope.$on('VehicleFocusChanged', function () {
         clearEditingLocks();
-        scope.als.connected = false;
         $timeout(scope.refreshVehicle, 80);
       });
 
       scope.$on('VehicleChange', function () {
         clearEditingLocks();
-        scope.als.connected = false;
         $timeout(scope.refreshVehicle, 120);
       });
 

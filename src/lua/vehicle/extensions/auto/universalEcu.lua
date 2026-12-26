@@ -13,6 +13,7 @@ local advancedRevLimiter = require("universalEcu/advancedRevLimiter")
 local exhaustValve = require("universalEcu/exhaustValve")
 local coldStart = require("universalEcu/coldStart")
 local raceFuel = require("universalEcu/raceFuel")
+local antiLag = require("universalEcu/antiLag")
 
 local max = math.max
 local min = math.min
@@ -26,6 +27,7 @@ local isInitialized = false
 local isSupported = false
 local pendingReapplyAfterReset = false
 local hasRegisteredQuickAccess = false
+local warnedStandaloneAlsConflict = false
 
 local telemetrySendTimer = 0
 local TELEMETRY_INTERVAL = 1 / 16
@@ -96,7 +98,7 @@ local function buildFullStatePayload()
 
   return {
     supported = true,
-    version = "1.1.0",
+    version = "1.2.0",
     vehicleId = obj and obj:getId() or -1,
     engineName = b.engineName,
     engines = engineNames,
@@ -195,7 +197,8 @@ local function buildFullStatePayload()
     durability = {
       indestructibleEngine = ctx.durabilityCfg and ctx.durabilityCfg.indestructibleEngine == true or false,
       indestructibleClutch = ctx.durabilityCfg and ctx.durabilityCfg.indestructibleClutch == true or false
-    }
+    },
+    antiLag = antiLag.buildPayload(ctx.alsState, ctx.alsCfg, ctx.device)
   }
 end
 
@@ -286,7 +289,8 @@ local function emitTelemetryToUI()
     coldAmbientC = floor(ctx.coldState.ambientTempC * 10 + 0.5) * 0.1,
     fuelId = ctx.fuelId,
     fuelQuality = ctx.fuelQuality or "clean",
-    fuelRating = fuelProfile.rating
+    fuelRating = fuelProfile.rating,
+    antiLag = antiLag.buildPayload(ctx.alsState, ctx.alsCfg, ctx.device)
   })
 end
 
@@ -309,7 +313,8 @@ local function notifyGESaveProfile(ctx, silent)
     coldStartConfig = ctx.coldCfg,
     fuelId = ctx.fuelId,
     fuelQuality = ctx.fuelQuality or "clean",
-    durabilityConfig = ctx.durabilityCfg
+    durabilityConfig = ctx.durabilityCfg,
+    alsConfig = ctx.alsCfg
   }
   local encoded = serialize(profileData)
   obj:queueGameEngineLua(string.format(
@@ -341,6 +346,7 @@ local function applyContextConfig(ctx, rawCfg, saveToDisk, showToast, customToas
   local extras = getContextExtras(ctx)
   local ok = runtime.applyConfiguration(ctx.device, ctx.baseline, cleanCfg, extras)
   if ok then
+    antiLag.syncAfterTune(ctx.alsState, ctx.alsCfg, ctx.device, ctx.baseline)
     ctx.currentDyno = analyzer.extractDynoSummary(ctx.device) or ctx.baseline.stockDyno
     telemetry.resetSessionPeaks(ctx.telemetryState)
     exhaustValve.forceRefresh(ctx.valveState)
@@ -419,6 +425,30 @@ local function registerQuickAccessMenu()
         end
       })
       table.insert(entries, {
+        title = (ctx.alsState and ctx.alsState.isEnabled)
+          and ("Anti-Lag: " .. string.upper(ctx.alsCfg.selectedMode or "sport"))
+          or "Anti-Lag: OFF",
+        icon = "powertrain_engine",
+        color = (ctx.alsState and ctx.alsState.isEnabled) and "#ff5500" or nil,
+        uniqueID = "universalEcu_alsToggle",
+        onSelect = function()
+          M.toggleAls()
+          return {"reload"}
+        end
+      })
+      table.insert(entries, {
+        title = (ctx.alsState and ctx.alsState.launchEnabled)
+          and ("2-Step Launch: " .. tostring(ctx.alsCfg.launchRPM or 4000) .. " RPM")
+          or "2-Step Launch: OFF",
+        icon = "powertrain_engine",
+        color = (ctx.alsState and ctx.alsState.launchEnabled) and "#ffaa00" or nil,
+        uniqueID = "universalEcu_alsLaunch",
+        onSelect = function()
+          M.toggleAlsLaunch()
+          return {"reload"}
+        end
+      })
+      table.insert(entries, {
         title = "Trigger Cold Start",
         icon = "thermometer",
         uniqueID = "universalEcu_coldStart",
@@ -474,7 +504,9 @@ local function initVehicleEngines()
         durabilityCfg = {
           indestructibleEngine = false,
           indestructibleClutch = false
-        }
+        },
+        alsCfg = antiLag.defaultConfig(baseline),
+        alsState = antiLag.newState(engDevice, baseline)
       }
       if not selectedEngineName then
         selectedEngineName = baseline.engineName
@@ -486,9 +518,24 @@ local function initVehicleEngines()
   isInitialized = true
 
   if isSupported then
+    if enablePhysicsStepHook then
+      enablePhysicsStepHook()
+    end
     registerQuickAccessMenu()
     for _, ctx in pairs(engineContexts) do
       requestGEProfileLoad(ctx)
+    end
+    if not warnedStandaloneAlsConflict and extensions and extensions.isExtensionLoaded and extensions.isExtensionLoaded("antiLagSystem") then
+      warnedStandaloneAlsConflict = true
+      log("W", "universalEcu", "Standalone universal_antilag_als detected alongside integrated Universal ECU Anti-Lag. Disable universal_antilag_als.zip in Mods Manager to prevent duplicate key triggers.")
+      notify(
+        isTr()
+          and "Uyarı: Anti-Lag artık Universal ECU içinde yerleşik! Çift tuş çakışmasını önlemek için Mods Manager'dan eski universal_antilag_als modunu kapatın."
+          or "Notice: Anti-Lag is now built into Universal ECU! Disable the standalone universal_antilag_als mod in Mods Manager to avoid duplicate key triggers.",
+        "vehicle.universalEcu.alsConflict",
+        "cogs",
+        6.0
+      )
     end
   end
 end
@@ -1036,6 +1083,9 @@ function M.resetProfileToFactory()
     indestructibleEngine = false,
     indestructibleClutch = false
   }
+  ctx.alsCfg = antiLag.defaultConfig(ctx.baseline)
+  antiLag.setEnabled(ctx.alsState, ctx.alsCfg, ctx.device, false, isTr())
+  antiLag.setLaunchControl(ctx.alsState, ctx.alsCfg, ctx.device, false, isTr())
   wearThermals.serviceEngine(ctx.wearState, ctx.device, ctx.baseline, raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality))
   local msg = isTr()
     and ("ECU: Fabrika ayarlarına sıfırlandı (" .. string.upper(ctx.baseline.vehicleModel) .. ")")
@@ -1084,6 +1134,9 @@ function M.applySavedProfile(engineName, profileData)
       indestructibleClutch = profileData.durabilityConfig.indestructibleClutch == true
     }
   end
+  if type(profileData.alsConfig) == "table" then
+    ctx.alsCfg = antiLag.sanitizeConfig(profileData.alsConfig, ctx.baseline, ctx.device.maxRPM)
+  end
   if type(profileData.customConfig) == "table" then
     local sanitizedCustom = calibrator.sanitizeConfig(profileData.customConfig, ctx.suite, ctx.baseline)
     sanitizedCustom.stageId = "custom"
@@ -1106,6 +1159,189 @@ function M.applySavedProfile(engineName, profileData)
   return true
 end
 
+-- ==================== NATIVE ANTI-LAG (ALS) & 2-STEP APIS ====================
+
+function M.setAlsEnabled(enabled, silent)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx then
+    if not silent then
+      notify(
+        isTr() and "Anti-Lag: Bu araçta içten yanmalı motor yok" or "Anti-Lag: No combustion engine detected",
+        "vehicle.universalEcu.als",
+        "exhaustMuffler",
+        3
+      )
+    end
+    return false
+  end
+  local lastOk, msg, icon = false, nil, nil
+  for _, ctx in pairs(engineContexts) do
+    local ok, m, ic = antiLag.setEnabled(ctx.alsState, ctx.alsCfg, ctx.device, enabled == true, isTr())
+    if ctx == activeCtx then
+      lastOk, msg, icon = ok, m, ic
+    end
+  end
+  if not silent and msg then
+    notify(msg, "vehicle.universalEcu.als", icon or "exhaustMuffler", 2.8)
+  end
+  antiLag.exportElectrics(activeCtx.alsState, activeCtx.alsCfg)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return lastOk
+end
+
+function M.toggleAls(silent)
+  if not isInitialized then initVehicleEngines() end
+  local ctx = getActiveContext()
+  if not ctx then return M.setAlsEnabled(true, silent) end
+  return M.setAlsEnabled(not ctx.alsState.isEnabled, silent)
+end
+
+function M.setAlsMode(modeId, silent)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx then return false end
+  local lastOk, msg, icon = false, nil, nil
+  for _, ctx in pairs(engineContexts) do
+    local ok, m, ic = antiLag.setMode(ctx.alsState, ctx.alsCfg, ctx.device, modeId, isTr())
+    if ctx == activeCtx then
+      lastOk, msg, icon = ok, m, ic
+    end
+  end
+  notifyGESaveProfile(activeCtx, true)
+  if not silent and msg then
+    notify(msg, "vehicle.universalEcu.als", icon or "exhaustMuffler", 2.8)
+  end
+  antiLag.exportElectrics(activeCtx.alsState, activeCtx.alsCfg)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return lastOk
+end
+
+function M.cycleAlsMode(silent)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx then return false end
+  local lastOk, msg, icon = false, nil, nil
+  for _, ctx in pairs(engineContexts) do
+    local ok, m, ic = antiLag.cycleMode(ctx.alsState, ctx.alsCfg, ctx.device, isTr())
+    if ctx == activeCtx then
+      lastOk, msg, icon = ok, m, ic
+    end
+  end
+  notifyGESaveProfile(activeCtx, true)
+  if not silent and msg then
+    notify(msg, "vehicle.universalEcu.als", icon or "exhaustMuffler", 2.8)
+  end
+  antiLag.exportElectrics(activeCtx.alsState, activeCtx.alsCfg)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return lastOk
+end
+
+function M.setAlsLaunch(enabled, silent)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx then
+    if not silent then
+      notify(
+        isTr() and "2-Step Launch: Bu araçta içten yanmalı motor yok" or "2-Step Launch: No combustion engine detected",
+        "vehicle.universalEcu.alsLaunch",
+        "powerGauge05",
+        2.5
+      )
+    end
+    return false
+  end
+  local lastOk, msg, icon = false, nil, nil
+  for _, ctx in pairs(engineContexts) do
+    local ok, m, ic = antiLag.setLaunchControl(ctx.alsState, ctx.alsCfg, ctx.device, enabled == true, isTr())
+    if ctx == activeCtx then
+      lastOk, msg, icon = ok, m, ic
+    end
+  end
+  if not silent and msg then
+    notify(msg, "vehicle.universalEcu.alsLaunch", icon or "powerGauge05", 3.0)
+  end
+  antiLag.exportElectrics(activeCtx.alsState, activeCtx.alsCfg)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return lastOk
+end
+
+function M.toggleAlsLaunch(silent)
+  if not isInitialized then initVehicleEngines() end
+  local ctx = getActiveContext()
+  if not ctx then return M.setAlsLaunch(true, silent) end
+  return M.setAlsLaunch(not ctx.alsState.launchEnabled, silent)
+end
+
+function M.changeAlsLaunchRPM(delta, silent)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx then return false end
+  local lastOk, msg, icon = false, nil, nil
+  for _, ctx in pairs(engineContexts) do
+    local ok, m, ic = antiLag.changeLaunchRPM(ctx.alsState, ctx.alsCfg, delta, isTr())
+    if ctx == activeCtx then
+      lastOk, msg, icon = ok, m, ic
+    end
+  end
+  notifyGESaveProfile(activeCtx, true)
+  if not silent and msg then
+    notify(msg, "vehicle.universalEcu.alsRpm", icon or "powerGauge05", 2.0)
+  end
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return lastOk
+end
+
+function M.setAlsLaunchRPM(rpm, silent)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx or type(rpm) ~= "number" then return false end
+  local lastOk, msg, icon = false, nil, nil
+  for _, ctx in pairs(engineContexts) do
+    local ok, m, ic = antiLag.setLaunchRPM(ctx.alsState, ctx.alsCfg, rpm, isTr())
+    if ctx == activeCtx then
+      lastOk, msg, icon = ok, m, ic
+    end
+  end
+  if not silent then
+    notifyGESaveProfile(activeCtx, true)
+    if msg then
+      notify(msg, "vehicle.universalEcu.alsRpm", icon or "powerGauge05", 2.0)
+    end
+  end
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return lastOk
+end
+
+function M.setAlsManualHold(held)
+  if not isInitialized then initVehicleEngines() end
+  local activeCtx = getActiveContext()
+  if not activeCtx then
+    if held then
+      notify(
+        isTr() and "Rolling Anti-Lag: Bu araçta içten yanmalı motor yok" or "Rolling Anti-Lag: No combustion engine detected",
+        "vehicle.universalEcu.als",
+        "exhaustMuffler",
+        2.0
+      )
+    end
+    return false
+  end
+  for _, ctx in pairs(engineContexts) do
+    antiLag.setManualHold(ctx.alsState, ctx.device, held == true)
+  end
+  antiLag.exportElectrics(activeCtx.alsState, activeCtx.alsCfg)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return true
+end
+
 function M.getDebugState()
   return {
     isInitialized = isInitialized,
@@ -1120,10 +1356,31 @@ end
 -- BeamNG Vehicle Lifecycle Hooks
 -- ============================================================================
 
+local function onExtensionLoaded()
+  if not isInitialized then
+    initVehicleEngines()
+  end
+  if isSupported and enablePhysicsStepHook then
+    enablePhysicsStepHook()
+  end
+end
+
 local function onVehicleLoaded()
   initVehicleEngines()
   if isSupported then
+    if enablePhysicsStepHook then
+      enablePhysicsStepHook()
+    end
     emitFullStateToUI()
+  end
+end
+
+local function onPhysicsStep(dtPhys)
+  if not isSupported then return end
+  for _, ctx in pairs(engineContexts) do
+    if ctx.alsState and (ctx.alsState.sparkCutArmed or ctx.alsState.sparkCutLatched) then
+      antiLag.onPhysicsStep(ctx.alsState, ctx.device, dtPhys)
+    end
   end
 end
 
@@ -1137,6 +1394,7 @@ local function onReset()
     ctx.wearState.limpRevLimitRPM = nil
     ctx.wearState.limpLatched = false
     exhaustValve.forceRefresh(ctx.valveState)
+    antiLag.onReset(ctx.alsState, ctx.alsCfg, ctx.device)
   end
 end
 
@@ -1160,6 +1418,7 @@ local function updateGFX(dt)
     for _, ctx in pairs(engineContexts) do
       local extras = getContextExtras(ctx)
       runtime.applyConfiguration(ctx.device, ctx.baseline, ctx.activeConfig, extras)
+      antiLag.syncAfterTune(ctx.alsState, ctx.alsCfg, ctx.device, ctx.baseline)
       ctx.currentDyno = analyzer.extractDynoSummary(ctx.device) or ctx.baseline.stockDyno
       if ctx.coldCfg.enabled and ctx.coldCfg.startColdOnSpawn then
         coldStart.triggerColdSoak(ctx.coldState, ctx.device, ctx.baseline, ctx.coldCfg, extras.fuelProfile, false)
@@ -1168,6 +1427,7 @@ local function updateGFX(dt)
     emitFullStateToUI()
   end
 
+  local trLang = isTr()
   for _, ctx in pairs(engineContexts) do
     local fuelProfile = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
     telemetry.updateGFX(ctx.telemetryState, ctx.device, ctx.baseline, ctx.activeConfig, dt, fuelProfile, ctx.coldState)
@@ -1176,6 +1436,12 @@ local function updateGFX(dt)
     advancedRevLimiter.updateGFX(ctx.revState, ctx.device, ctx.baseline, ctx.revCfg, ctx.valveState.valveOpenFrac, fuelProfile, dt)
     wearThermals.updateGFX(ctx.wearState, ctx.device, ctx.baseline, ctx.activeConfig, dt, fuelProfile, ctx.durabilityCfg)
     runtime.updateRuntimeGFX(ctx.device, ctx.baseline, ctx.activeConfig, ctx.wearState, ctx.wearState, ctx.coldState, ctx.valveState, fuelProfile, dt, ctx.durabilityCfg)
+    antiLag.updateGFX(ctx.alsState, ctx.alsCfg, ctx.device, ctx.baseline, dt, trLang, notify)
+  end
+
+  local activeCtx = getActiveContext()
+  if activeCtx then
+    antiLag.exportElectrics(activeCtx.alsState, activeCtx.alsCfg)
   end
 
   telemetrySendTimer = telemetrySendTimer + dt
@@ -1195,7 +1461,9 @@ local function updateGFX(dt)
   end
 end
 
+M.onExtensionLoaded = onExtensionLoaded
 M.onVehicleLoaded = onVehicleLoaded
+M.onPhysicsStep = onPhysicsStep
 M.onReset = onReset
 M.onPlayersChanged = onPlayersChanged
 M.updateGFX = updateGFX

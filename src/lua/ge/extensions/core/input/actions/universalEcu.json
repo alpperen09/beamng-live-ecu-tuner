@@ -29,7 +29,7 @@
     "ctx": "vlua",
     "onDown": "if extensions.universalEcu then extensions.universalEcu.cycleRevLimiterStyle() end",
     "title": "Universal ECU: Cycle Rev Limiter Sound",
-    "desc": "Cycles Advanced Rev Limiter sound & cut character (Soft, Fuel Cut, Fast Rally, Slow Chop, Gunshot, Popcorn, Bee*R)."
+    "desc": "Cycles Advanced Rev Limiter sound & cut character (Soft, Fuel Cut, Fast Rally, Slow Chop, Gunshot, Popcorn, Bee*R, Limiter Delete)."
   },
   "universalEcu_toggleUi": {
     "cat": "vehicle",
@@ -38,5 +38,54 @@
     "onDown": "if extensions.universalEcuManager then extensions.universalEcuManager.toggleUiVisibility() end",
     "title": "Universal ECU: Show / Hide UI Panel",
     "desc": "Completely hides or restores the Universal ECU Tuner in-game UI overlay."
+  },
+  "universalEcu_alsToggle": {
+    "cat": "vehicle",
+    "order": 91.6,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.toggleAls() end",
+    "title": "Universal ECU: Anti-Lag Toggle ON / OFF",
+    "desc": "Enable or disable the built-in Anti-Lag System (ALS) on turbocharged vehicles."
+  },
+  "universalEcu_alsCycleMode": {
+    "cat": "vehicle",
+    "order": 91.7,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.cycleAlsMode() end",
+    "title": "Universal ECU: Anti-Lag Cycle Mode (Street / Sport / Rally)",
+    "desc": "Switch between Street (Mild), Sport (Track), and Rally (Full WRC) Anti-Lag maps."
+  },
+  "universalEcu_alsRollingHold": {
+    "cat": "vehicle",
+    "order": 91.8,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.setAlsManualHold(true) end",
+    "onUp": "if extensions.universalEcu then extensions.universalEcu.setAlsManualHold(false) end",
+    "title": "Universal ECU: Rolling Anti-Lag / Instant 2-Step Spool (Hold)",
+    "desc": "Hold while moving + throttle > 20% for Rolling Anti-Lag (locks RPM & builds proportional boost), or hold stationary for instant 2-Step spool."
+  },
+  "universalEcu_alsToggleLaunch": {
+    "cat": "vehicle",
+    "order": 91.9,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.toggleAlsLaunch() end",
+    "title": "Universal ECU: Toggle 2-Step Launch Control",
+    "desc": "Enable or disable stationary 2-Step Launch Control (works with Brake, Handbrake, Clutch, or Neutral + throttle > 20%)."
+  },
+  "universalEcu_alsLaunchRpmUp": {
+    "cat": "vehicle",
+    "order": 92.0,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.changeAlsLaunchRPM(250) end",
+    "title": "Universal ECU: 2-Step Launch RPM +250",
+    "desc": "Increase 2-Step Launch Control target RPM by 250 RPM."
+  },
+  "universalEcu_alsLaunchRpmDown": {
+    "cat": "vehicle",
+    "order": 92.1,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.changeAlsLaunchRPM(-250) end",
+    "title": "Universal ECU: 2-Step Launch RPM -250",
+    "desc": "Decrease 2-Step Launch Control target RPM by 250 RPM."
   }
 }

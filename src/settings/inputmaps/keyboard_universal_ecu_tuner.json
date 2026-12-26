@@ -3,6 +3,30 @@
     {
       "action": "universalEcu_toggleUi",
       "control": "alt e"
+    },
+    {
+      "action": "universalEcu_alsToggle",
+      "control": "y"
+    },
+    {
+      "action": "universalEcu_alsCycleMode",
+      "control": "shift y"
+    },
+    {
+      "action": "universalEcu_alsRollingHold",
+      "control": "u"
+    },
+    {
+      "action": "universalEcu_alsToggleLaunch",
+      "control": "shift u"
+    },
+    {
+      "action": "universalEcu_alsLaunchRpmUp",
+      "control": "alt k"
+    },
+    {
+      "action": "universalEcu_alsLaunchRpmDown",
+      "control": "alt j"
     }
   ]
 }

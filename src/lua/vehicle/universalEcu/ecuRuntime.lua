@@ -781,14 +781,16 @@ function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, c
     local gearTargetPSI = targetPSI * (gearPct * 0.01)
     local safeFloorPSI = max(baseline.turbo.stockTargetPSI * 0.45, 2.0)
     local boostPullPSI = -max(gearTargetPSI - safeFloorPSI, 0) * boostDerateFrac
-    -- Only write setWastegateOffset when thermal/cold/FI derate is actively pulling boost (or once on release),
-    -- so external ALS / 2-Step mods managing partial-throttle wastegate caps are never overwritten!
-    if boostPullPSI < -0.01 then
-      device.turbocharger.setWastegateOffset(boostPullPSI)
-      device._ecuWgPullActive = true
-    elseif device._ecuWgPullActive then
-      device.turbocharger.setWastegateOffset(0)
-      device._ecuWgPullActive = false
+    device._ecuDesiredWgOffsetPSI = (boostPullPSI < -0.01) and boostPullPSI or 0
+    -- Yield wastegate offset while native Anti-Lag / 2-Step partial-throttle cap is actively limiting boost
+    if not device._alsWgOverrideActive then
+      if boostPullPSI < -0.01 then
+        device.turbocharger.setWastegateOffset(boostPullPSI)
+        device._ecuWgPullActive = true
+      elseif device._ecuWgPullActive then
+        device.turbocharger.setWastegateOffset(0)
+        device._ecuWgPullActive = false
+      end
     end
   end
 

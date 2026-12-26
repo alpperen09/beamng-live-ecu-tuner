@@ -27,6 +27,7 @@ REQUIRED_ENTRIES = {
     "lua/vehicle/universalEcu/exhaustValve.lua",
     "lua/vehicle/universalEcu/coldStart.lua",
     "lua/vehicle/universalEcu/raceFuel.lua",
+    "lua/vehicle/universalEcu/antiLag.lua",
     "ui/modules/apps/UniversalEcuTuner/app.json",
     "ui/modules/apps/UniversalEcuTuner/app.js",
     "ui/modules/apps/UniversalEcuTuner/app.png",

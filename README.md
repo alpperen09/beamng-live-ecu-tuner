@@ -3,8 +3,8 @@
 ![BeamNG Live ECU Tuner](https://img.shields.io/badge/BEAMNG_LIVE_ECU_TUNER-E53935?style=for-the-badge&logo=speedtest&logoColor=white)
 ![Platform](https://img.shields.io/badge/BEAMNG.DRIVE-v0.40%2B-0078D7?style=for-the-badge&logo=steam&logoColor=white)
 ![License](https://img.shields.io/badge/LICENSE-MIT-2EA043?style=for-the-badge&logo=github&logoColor=white)
-![Tests](https://img.shields.io/badge/TESTS-144_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
-![Version](https://img.shields.io/badge/VERSION-v1.1.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
+![Tests](https://img.shields.io/badge/TESTS-169_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
+![Version](https://img.shields.io/badge/VERSION-v1.2.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
 
 <h3>BeamNG.drive v0.40+ için Evrensel, Otomatik Kalibreli Canlı ECU Tuning Sistemi</h3>
 
@@ -33,9 +33,9 @@
 
 ## Nedir?
 
-**BeamNG Live ECU Tuner (`v1.1.0`)**, BeamNG.drive'ın gerçek powertrain, termal ve FMOD ses motorunu doğrudan canlı olarak kalibre eden **evrensel** bir ECU tuning modudur. Orijinal oyun dosyalarına dokunmadan; stok ve modlu **atmosferik (NA)**, **turbo benzinli**, **turbo dizel**, **atmosferik dizel**, **süperşarjlı** *(Roots / Screw / Centrifugal)* ve **çift beslemeli (Twincharged)** tüm içten yanmalı araçlarda otomatik çalışır.
+**BeamNG Live ECU Tuner (`v1.2.0`)**, BeamNG.drive'ın gerçek powertrain, termal ve FMOD ses motorunu doğrudan canlı olarak kalibre eden **evrensel, hepsi-bir-arada** bir ECU tuning modudur. Orijinal oyun dosyalarına dokunmadan; stok ve modlu **atmosferik (NA)**, **turbo benzinli**, **turbo dizel**, **atmosferik dizel**, **süperşarjlı** *(Roots / Screw / Centrifugal)* ve **çift beslemeli (Twincharged)** tüm içten yanmalı araçlarda otomatik çalışır.
 
-Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika güç/tork eğrisini, turbo harita kapasitesini, mekanik tork limitini, fiziksel devir sınırını ve blok malzemesini analiz ederek **araca özel Stage 1 / Stage 2 / Stage 3 kalibrasyonu** üretir.
+Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika güç/tork eğrisini, turbo harita kapasitesini, mekanik tork limitini, fiziksel devir sınırını ve blok malzemesini analiz ederek **araca özel Stage 1 / Stage 2 / Stage 3 kalibrasyonu** üretir. **Yerleşik Anti-Lag (ALS), 2-Step Launch Control ve Rolling Anti-Lag** motoru doğrudan tek ZIP paketine dahildir; ekstra bir mod kurulumu gerektirmez.
 
 ---
 
@@ -61,7 +61,7 @@ Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika 
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/tr/antilag.png" alt="ANTI-LAG Sekmesi" width="100%">
-      <br><strong>ANTI-LAG</strong> — Entegre Street/Sport/Rally ALS, 2-Step Launch &amp; Rolling ALS
+      <br><strong>ANTI-LAG</strong> — Yerleşik Street/Sport/Rally ALS, 2-Step Launch &amp; Rolling ALS
     </td>
   </tr>
   <tr>
@@ -99,7 +99,7 @@ Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika 
 | **2** | **`EGZOZ`** | Canlı **Gelişmiş Devir Kesici** (8 stil + 8 FMOD ses bankası + **`LIMITER DELETE`**) • Canlı **Aftermarket Egzoz Valfi Kontrolcüsü** (6 mod + 4 EQ tonu). |
 | **3** | **`YAKIT`** | Tüm yakıtlar renk kodlu tek sekmede: **Mavi (Performans/Yarış)**, **Yeşil (Normal/Standart + Temiz)** ve **Kırmızı (Düşük Oktan/Setan + Bayat/Kirli/Sulu Yakıt)**. |
 | **4** | **`MAP`** | Kaydet/uygula butonu olmadan canlı güncellenen Alt/Orta/Üst devir tork, genel güç çarpanı, turbo basınç/spool, SC kasnak/bypass, devir kesici, gaz tepkisi, AFR ve egzoz patlatma haritası. |
-| **5** | **`ANTI-LAG`** | [`beamng-als`](https://github.com/alpperen09/beamng-als) ile tam entegrasyon — canlı hedef boost çubuğu, Turbo RPM, EGT, `STREET / SPORT / RALLY WRC`, `2-Step Launch` ve `Rolling Anti-Lag [U]`. |
+| **5** | **`ANTI-LAG`** | **Yerleşik Anti-Lag, 2-Step Launch &amp; Rolling ALS** — ekstra mod gerekmeden canlı hedef boost çubuğu, Turbo RPM, EGT, `STREET / SPORT / RALLY WRC`, `2-Step Launch [Shift+U]` ve `Rolling Anti-Lag [U]`. |
 | **6** | **`SİSTEM`** | Kalıcı araç profilleri (`profiles.json`) yönetimi ve `Alt + E` gizleme kısayolu. |
 | **7** | **`COLD START`** | **Gerçekçi Soğuk Çalıştırma** ayarları, ortam iklimi (`Auto / 16°C / 4°C / -10°C`), marşla soğuk başlatma ve canlı soğuk motor telemetrisi. |
 | **8** | **`YIPRANMA`** | Segman/kompresyon, krank/biyel yatakları, buji/enjektör, turbo keçe yıpranması • Canlı yağ seviyesi/kalitesi (`5W-30 / 5W-40 / 10W-60`), mavi dumanlı yağ yakma, hedefli bakım ve arıza test senaryoları. |
@@ -108,6 +108,9 @@ Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika 
 
 ### Gerçek BeamNG v0.40 Fizik & Ses Sistemleri
 
+- **Yerleşik Anti-Lag (ALS), 2-Step Launch &amp; Rolling Anti-Lag:**
+  - `STREET (~%56)`, `SPORT (~%78)` ve `RALLY WRC (~%95)` haritaları; 2000Hz kapalı çevrim ateşleme kesmesi, analitik feedforward + PID turbo basınç kontrolü, egzoz patlamaları/alevleri ve dizel araçlarda alevsiz yoğun siyah duman fiziği.
+  - `U` (Rolling Anti-Lag / Anlık 2-Step) ve `Shift + U` (2-Step Launch Control) kısayollarında `%20` alt ölü bölge üzeri **gaza orantılı kademeli boost**, Stage/yakıt değişimlerinde otomatik hedef basınç senkronizasyonu ve Cold Guard/termal korumayla çakışmasız işbirliği.
 - **`Indestructible Engine` &amp; `Indestructible Clutch`:**
   - **Indestructible Engine:** Yüksek tork (`maxTorqueRating` / `overTorqueDamage`), aşırı devir (`maxPhysicalAV` / `overRevDamage`) ve aşırı ısınma kaynaklı motor patlamasını engeller; kapatıldığında fabrika limitlerini eksiksiz geri yükler.
   - **Indestructible Clutch:** Manuel (`frictionClutch`), santrifüj (`centrifugalClutch`), çift kavrama (`dctGearbox`) ve otomatik (`torqueConverter`) şanzımanlarda gerçek `lockTorque` / `converterTorque` + `calculateInertia()` yeniden hesaplamasıyla sıyırmayı ve debriyaj yanmasını sıfırlar.
@@ -162,18 +165,13 @@ Aşağıdaki değerler BeamNG.drive v0.40'ın gerçek `combustionEngine.lua` ve 
 
 ## Kardeş Mod & Uyumluluk
 
-### Universal Anti-Lag System (`beamng-als`) Entegrasyonu
+### Kardeş Mod: Universal Anti-Lag System (`beamng-als`)
 
-Bu mod, kardeş proje [**Universal Anti-Lag System (`beamng-als`)**](https://github.com/alpperen09/beamng-als) ile birebir uyumlu çalışacak şekilde tasarlanmıştır. `universal_antilag_als.zip` kurulu ve aktif olduğunda tüm ALS kontrolleri otomatik olarak **`ANTI-LAG`** sekmesinde açılır (ECU'nun wastegate ve kesici yönetimi ALS kısmi-gaz boost ve BOV kilidiyle çakışmaz):
+Bu moddaki yerleşik **Anti-Lag, 2-Step Launch Control ve Rolling Anti-Lag** motoru, kardeş projemiz [**Universal Anti-Lag System (`beamng-als`)**](https://github.com/alpperen09/beamng-als) tabanlı olarak doğrudan **`universal_ecu_tuner.zip`** içine entegre edilmiştir.
 
-| ALS Kısayolu | İşlev |
-| :--- | :--- |
-| **`Y`** | Anti-Lag Aç / Kapa (Toggle ON/OFF) |
-| **`Shift + Y`** | Mod Değiştir (`STREET → SPORT → RALLY WRC`) |
-| **`U`** *(basılı tut + gaz > %20)* | Hareketliyken **Rolling Anti-Lag** / Dururken gaza orantılı **Anlık 2-Step Spool** |
-| **`Shift + U`** | 2-Step Launch Control Aç / Kapa *(atmosferik araçlarda da çalışır)* |
-| **`Alt + K`** / **`Alt + J`** | 2-Step Kalkış Devrini `+250` / `-250 RPM` ayarla |
-
+- **Tek Paket, Ekstra Kurulum Yok:** `universal_ecu_tuner.zip` tek başına tüm ECU ve Anti-Lag / 2-Step / Rolling ALS özelliklerini eksiksiz çalıştırır — ayrıca `beamng-als` kurmanız gerekmez.
+- **Sadece Anti-Lag İsteyenler İçin:** ECU tuning olmadan yalnızca bağımsız Anti-Lag sistemini kullanmak isterseniz kardeş mod [**`beamng-als`**](https://github.com/alpperen09/beamng-als) projesine göz atabilirsiniz.
+- **Önceki Sürümden Yükseltme Notu:** Daha önce bağımsız `universal_antilag_als.zip` modunu kurduysanız çift tuş tetiklenmesini önlemek için **Mods Manager** üzerinden `universal_antilag_als` modunu devre dışı bırakmanız önerilir.
 - **Modlu Araç & Motor Paketleri:** Orijinal oyun dosyalarını değiştirmez (`lua/vehicle/extensions/auto/` üzerinden dinamik bağlanır); standart `combustionEngine` kullanan tüm modlu araç ve motor paketleriyle uyumludur.
 
 ---
@@ -195,8 +193,13 @@ Bu mod, kardeş proje [**Universal Anti-Lag System (`beamng-als`)**](https://git
 | Tuş / Menü | İşlev | Not |
 | :--- | :--- | :--- |
 | **`Alt + E`** | **Universal ECU Arayüzünü Tamamen Gizle / Geri Aç** | Varsayılan tuş (`Kontroller` menüsünden değiştirilebilir) |
+| **`Y`** | **Anti-Lag (ALS) Aç / Kapa** | Yerleşik — turbo araçlarda aktif |
+| **`Shift + Y`** | **Anti-Lag Modu Değiştir** (`STREET → SPORT → RALLY WRC`) | Seçilen mod araç profiline kaydedilir |
+| **`U`** *(basılı tut + gaz > %20)* | **Rolling Anti-Lag** *(hareketliyken)* / **Anlık 2-Step Spool** *(dururken)* | Gaza orantılı boost + 2000Hz devir kilidi |
+| **`Shift + U`** | **2-Step Launch Control Aç / Kapa** | Atmosferik ve süperşarjlı araçlarda da çalışır |
+| **`Alt + K`** / **`Alt + J`** | **2-Step Kalkış Devrini Artır / Azalt** (`+250` / `-250 RPM`) | Devir kesici yükseldikçe üst sınır otomatik genişler |
 | **Sağ Üst `-` / `+`** | Alt sekmeleri kapat / aç (üst göstergeler kompakt HUD kalır) | Tercih diske kaydedilir |
-| **Radial Menü (`E`)** | `ECU Tuning` → Hızlı Stage, Egzoz Valfi, Soğuk Çalıştırma | Tüm araçlarda aktif |
+| **Radial Menü (`E`)** | `ECU Tuning` → Hızlı Stage, Anti-Lag, 2-Step, Egzoz Valfi, Soğuk Çalıştırma | Tüm araçlarda aktif |
 | **Kontroller → Vehicle** | `Cycle Tuning Stage`, `Toggle Stock/Tuned`, `Cycle Exhaust Valve`, `Cycle Rev Limiter Sound` | İsteğe bağlı tuş atanabilir |
 
 ---
@@ -218,9 +221,10 @@ Bu mod, kardeş proje [**Universal Anti-Lag System (`beamng-als`)**](https://git
 </details>
 
 <details>
-<summary><strong><code>ANTI-LAG</code> sekmesinde "Mod Algılanmadı" yazıyor?</strong></summary>
+<summary><strong>Anti-Lag için ayrı olarak <code>beamng-als</code> kurmam gerekiyor mu? Önceden kurduysam ne yapmalıyım?</strong></summary>
 
-- `ANTI-LAG` sekmesi isteğe bağlı kardeş mod olan [**beamng-als**](https://github.com/alpperen09/beamng-als) (`universal_antilag_als.zip`) kurulu ve Mods Manager'da aktif olduğunda çalışır. Kurduğunuzda sekmedeki **`ALS MODUNU KONTROL ET`** butonuna basmanız yeterlidir.
+- Hayır! `v1.2.0` itibarıyla Anti-Lag, 2-Step Launch ve Rolling ALS motoru doğrudan `universal_ecu_tuner.zip` içinde yerleşiktir. Tek ZIP kurmanız yeterlidir.
+- Daha önce ayrı olarak `universal_antilag_als.zip` kurduysanız, `Y / U / Shift+U / Alt+K / Alt+J` tuşlarının çift tetiklenmemesi için **Repository → Mods Manager** menüsünden `universal_antilag_als` modunu devre dışı bırakın.
 </details>
 
 <details>
@@ -260,7 +264,16 @@ Gelecek sürümler (`v1.2+`) için planlanan özellikler:
 ## Sürüm Geçmişi (Changelog)
 
 <details open>
-<summary><strong>v1.1.0</strong> — Kararlı Sürüm (Güncel)</summary>
+<summary><strong>v1.2.0</strong> — Hepsi-Bir-Arada Yerleşik Anti-Lag Sürümü (Güncel)</summary>
+
+- Kardeş proje [**`beamng-als`**](https://github.com/alpperen09/beamng-als) tabanlı **Anti-Lag (Street / Sport / Rally WRC), 2-Step Launch Control ve Rolling Anti-Lag** motoru doğrudan tek proje ve tek ZIP paketi (`universal_ecu_tuner.zip`) içine yerleşik modül (`antiLag.lua`) olarak entegre edildi — artık ayrı mod kurulumu gerekmiyor.
+- 6 Anti-Lag kısayolu (`Y`, `Shift+Y`, `U`, `Shift+U`, `Alt+K`, `Alt+J`) doğrudan `universalEcu` aksiyonlarına ve varsayılan klavye haritasına birleştirildi; tüm ALS aksiyonları için TR/EN yerel BeamNG ikonlu bildirimler eklendi.
+- Stage/Custom/Yakıt değişimlerinde ALS hedef boost ve 2-Step üst devir limiti otomatik senkronize edilir; Cold Guard ve Termal Koruma boost kısmasıyla çakışmasız işbirliği yapar; seçili ALS modu ve 2-Step devri araç profiline (`profiles.json`) kalıcı kaydedilir.
+- `169 / 169` gerçek BeamNG.drive v0.40 LuaJIT motor & Anti-Lag fiziği testi doğrulandı.
+</details>
+
+<details>
+<summary><strong>v1.1.0</strong> — Kararlı Sürüm</summary>
 
 - `TUNING` sekmesine gerçek BeamNG fizikli **`Indestructible Engine`** ve **`Indestructible Clutch`** *(Manuel/DCT/Otomatik/Santrifüj)* korumaları eklendi.
 - `EGZOZ` sekmesindeki kesici listesine 8. seçenek olarak gerçek **`LIMITER DELETE`** eklendi.
@@ -300,13 +313,14 @@ src/
 │           ├── stageCalibrator.lua                  # Araç bazlı otomatik Stage 1–3 kalibrasyonu
 │           ├── ecuRuntime.lua                       # Canlı torqueCurve, boost, Indestructible Engine/Clutch
 │           ├── advancedRevLimiter.lua               # 2000Hz 8-stil kesici + Limiter Delete + FMOD SFX
+│           ├── antiLag.lua                          # Yerleşik 2000Hz Anti-Lag, 2-Step Launch & Rolling ALS
 │           ├── exhaustValve.lua                     # 6-mod egzoz valfi + FMOD 5-band EQ
 │           ├── coldStart.lua                        # Gerçekçi soğuk çalıştırma & Cold Guard
 │           ├── raceFuel.lua                         # Performans/Normal/Kötü yakıt & saflık fiziği
 │           ├── wearAndThermals.lua                  # Termal koruma, yağ yakma, aşınma & vuruntu
 │           └── telemetry.lua                        # Canlı telemetri, Dyno & yol ölçümleri
 ├── settings/inputmaps/
-│   └── keyboard_universal_ecu_tuner.json            # Varsayılan Alt+E klavye ataması
+│   └── keyboard_universal_ecu_tuner.json            # Varsayılan Alt+E & 6 Anti-Lag klavye ataması
 └── ui/modules/apps/UniversalEcuTuner/
     ├── app.js                                       # 10 sekmeli AngularJS + Canvas canlı UI
     └── app.json                                     # BeamNG UI App manifesti
@@ -314,10 +328,10 @@ src/
 
 ### Otomatik Fizik Testleri & Paketleme
 
-Tüm sistem, BeamNG.drive v0.40'ın gerçek `combustionEngine.lua`, `turbocharger.lua`, `supercharger.lua`, `combustionEngineThermals.lua`, `frictionClutch.lua`, `dctGearbox.lua` ve `torqueConverter.lua` dosyalarına karşı **144 otomatik LuaJIT testiyle** doğrulanmıştır:
+Tüm sistem, BeamNG.drive v0.40'ın gerçek `combustionEngine.lua`, `turbocharger.lua`, `supercharger.lua`, `combustionEngineThermals.lua`, `frictionClutch.lua`, `dctGearbox.lua`, `torqueConverter.lua` ve `controlSystems.lua` dosyalarına karşı **169 otomatik LuaJIT testiyle** doğrulanmıştır:
 
 ```bash
-# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik testleri (144/144 geçti)
+# BeamNG.drive v0.40 gerçek LuaJIT + powertrain & Anti-Lag fizik testleri (169/169 geçti)
 python tests/run_tests.py
 
 # Kuruluma hazır mod ZIP paketini oluşturma (dist/universal_ecu_tuner.zip)

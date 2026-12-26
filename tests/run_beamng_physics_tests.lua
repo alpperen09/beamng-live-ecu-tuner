@@ -40,6 +40,7 @@ end
 -- Load BeamNG's real common + vehicle utilities!
 require("mathlib")
 require("filters")
+require("controlSystems")
 require("utils")
 require("ve_utils")
 
@@ -56,9 +57,16 @@ local activePowertrainDevices = {}
 local playedSfxCalls = {}
 local spawnedParticles = {}
 local playedFollowSounds = {}
+local physicsStepHookEnabled = false
+
+function enablePhysicsStepHook()
+  physicsStepHookEnabled = true
+end
 
 objectId = 101
 playerInfo = { firstPlayerSeated = true, anyPlayerSeated = true }
+
+input = { throttle = 0, brake = 0, clutch = 0, parkingbrake = 0 }
 
 obj = {
   getId = function() return objectId end,
@@ -67,7 +75,11 @@ obj = {
   getEnvPressure = function() return 101325 end,
   getGravity = function() return -9.81 end,
   getFrontAirflowSpeed = function() return 18.0 end,
-  getGroundSpeed = function() return 20.0 end,
+  getGroundSpeed = function() return electrics and electrics.values and electrics.values.airspeed or 20.0 end,
+  getVelocity = function()
+    local spd = electrics and electrics.values and electrics.values.airspeed or 20.0
+    return { length = function() return spd end }
+  end,
   inWater = function() return false end,
   applyTorqueAxisCouple = nop,
   addParticleByNodesRelative = function(_, n1, n2, vel, pType, w, cnt)
@@ -208,10 +220,20 @@ local function makeEngineVehicle(spec)
   playedSfxCalls = {}
   spawnedParticles = {}
   playedFollowSounds = {}
+  physicsStepHookEnabled = false
+
+  input.throttle = 0
+  input.brake = 0
+  input.clutch = 0
+  input.parkingbrake = 0
 
   electrics.values.ignitionLevel = 2
   electrics.values.throttle = 0
+  electrics.values.throttleOverride = nil
   electrics.values.throttleFactor = 1
+  electrics.values.brake = 0
+  electrics.values.parkingbrake = 0
+  electrics.values.clutchRatio = 1
   electrics.values.gearIndex = 1
   electrics.values.gear = "1"
   electrics.values.boost = 0
@@ -1574,6 +1596,207 @@ do
   local thrCutAgain = devLD:applyRevLimiter(overRedlineAV, 1.0, 0.0005)
   check(devLD.hasRevLimiter == true and thrCutAgain == 0,
     "Switching away from Limiter Delete cleanly restores active rev limiter cut")
+end
+
+-- ============================================================================
+-- TEST 16: NATIVE INTEGRATED ANTI-LAG, 2-STEP LAUNCH & ROLLING ALS
+-- ============================================================================
+print("\n=== TEST 16: NATIVE INTEGRATED ANTI-LAG, 2-STEP LAUNCH & ROLLING ALS ===")
+do
+  local function stepAlsPhysics(ecu, dev, rpm, throttleVal, gearIdx, speedMs, durationSec)
+    local dtGfx = 1 / 60
+    local subSteps = 20
+    local dtPhys = dtGfx / subSteps
+    local steps = math.floor(durationSec / dtGfx)
+    local av = rpm * 0.104719755
+    electrics.values.gearIndex = gearIdx
+    electrics.values.gear = gearIdx == 0 and "N" or tostring(gearIdx)
+    electrics.values.wheelspeed = speedMs
+    electrics.values.airspeed = speedMs
+    electrics.values.throttle = throttleVal
+    input.throttle = throttleVal
+    for _ = 1, steps do
+      dev.outputAV1 = av
+      dev.outputRPM = rpm
+      -- Exact real BeamNG main.lua order: extensions.hook("updateGFX") -> powertrain.updateGFX -> 2000Hz physics step!
+      ecu.updateGFX(dtGfx)
+      dev:updateGFX(dtGfx)
+      for _ = 1, subSteps do
+        dev.outputAV1 = av
+        dev.outputRPM = rpm
+        ecu.onPhysicsStep(dtPhys)
+        dev:torqueUpdate(dtPhys)
+      end
+    end
+  end
+
+  -- 1) Turbo Vivace: auto-calibration on spawn + 2000Hz hook enabled + dynamic Stage 2 sync
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  ecu.setUiLang("tr")
+  local p0 = ecu.getDebugState().payload
+  check(physicsStepHookEnabled == true and p0.antiLag ~= nil and p0.antiLag.hasTurbo == true and p0.antiLag.maxBoostPSI > 8,
+    string.format("Native Anti-Lag initializes automatically on spawn with 2000Hz hook (stock maxBoost=%.1f PSI)", p0.antiLag.maxBoostPSI))
+
+  local stockAlsMaxBoost = p0.antiLag.maxBoostPSI
+  local stockAlsMaxRpm = p0.antiLag.launchRPMMax
+  ecu.setStage("stage2", false)
+  local pSt2 = ecu.getDebugState().payload
+  check(pSt2.antiLag.maxBoostPSI > stockAlsMaxBoost + 1.5 and pSt2.antiLag.launchRPMMax >= stockAlsMaxRpm,
+    string.format("Stage 2 tune automatically syncs ALS target boost (%.1f -> %.1f PSI) & launch RPM ceiling (%d)",
+      stockAlsMaxBoost, pSt2.antiLag.maxBoostPSI, pSt2.antiLag.launchRPMMax))
+
+  -- 2) Hotkey [Y] (toggleAls) & [Shift+Y] (cycleAlsMode) + native TR notifications
+  local msgBefore = #sentMessages
+  ecu.toggleAls()
+  local pOn = ecu.getDebugState().payload.antiLag
+  check(pOn.isEnabled == true and pOn.selectedMode == "sport" and #sentMessages > msgBefore and sentMessages[#sentMessages].icon == "exhaustMuffler",
+    "Hotkey [Y] toggles Anti-Lag ON (default SPORT) & fires native exhaustMuffler toast")
+
+  ecu.cycleAlsMode() -- sport -> rally
+  check(ecu.getDebugState().payload.antiLag.selectedMode == "rally", "Hotkey [Shift+Y] cycles SPORT -> RALLY")
+  ecu.cycleAlsMode() -- rally -> street
+  check(ecu.getDebugState().payload.antiLag.selectedMode == "street", "Hotkey [Shift+Y] cycles RALLY -> STREET")
+  ecu.cycleAlsMode() -- street -> sport
+  ecu.cycleAlsMode() -- sport -> rally
+  check(ecu.getDebugState().payload.antiLag.selectedMode == "rally", "Hotkey [Shift+Y] cycles cleanly back to RALLY WRC")
+
+  -- 3) Real Decel Anti-Lag physics in Rally mode: respects Cold Guard when cold, hits full Stage 2 target when warm!
+  playedSfxCalls = {}
+  spawnedParticles = {}
+  stepAlsPhysics(ecu, dev, 5200, 0.0, 3, 28.0, 1.0)
+  local coldTargetPsi = ecu.getDebugState().payload.antiLag.targetBoostPSI
+
+  -- Warm engine up to 90 C -> Cold Guard releases -> full Stage 2 Rally ALS target boost!
+  if dev.thermals then
+    dev.thermals.oilTemperature = 90
+    dev.thermals.coolantTemperature = 90
+    dev.thermals.cylinderWallTemperature = 95
+  end
+  stepAlsPhysics(ecu, dev, 5200, 0.0, 3, 28.0, 1.2)
+  local pRally = ecu.getDebugState().payload.antiLag
+  local revState = ecu.getDebugState().activeContext.revState
+  check(coldTargetPsi < pRally.targetBoostPSI - 2.0,
+    string.format("Native ALS cooperatively respects ECU Cold Guard boost derate (cold=%.1f PSI -> warm=%.1f PSI)", coldTargetPsi, pRally.targetBoostPSI))
+  check(pRally.state == "active" and pRally.boostPSI > 14.0 and pRally.antilagCoef > 0.05 and pRally.flameBurstCount > 0 and #playedSfxCalls > 0,
+    string.format("Warm Rally Decel ALS builds full Stage 2 off-throttle boost (%.1f PSI / target %.1f PSI), flames=%d, bangs=%d",
+      pRally.boostPSI, pRally.targetBoostPSI, pRally.flameBurstCount, #playedSfxCalls))
+  check(revState.limiterOffsetActive == false and electrics.values.alsActive == true and electrics.values.alsState == "active",
+    "Active ALS exports electrics.values.als* channels & never falsely triggers Advanced Rev Limiter")
+
+  ecu.toggleAls() -- turn OFF
+  check(ecu.getDebugState().payload.antiLag.isEnabled == false and ecu.getDebugState().payload.antiLag.state == "off",
+    "Hotkey [Y] turns Anti-Lag cleanly OFF")
+
+  -- 4) Hotkeys [Alt+K] (+250) & [Alt+J] (-250)
+  local baseLaunch = ecu.getDebugState().payload.antiLag.launchRPM
+  ecu.changeAlsLaunchRPM(250)
+  check(ecu.getDebugState().payload.antiLag.launchRPM == baseLaunch + 250,
+    string.format("Hotkey [Alt+K] raises 2-Step Launch RPM +250 (%d -> %d)", baseLaunch, baseLaunch + 250))
+  ecu.changeAlsLaunchRPM(-250)
+  check(ecu.getDebugState().payload.antiLag.launchRPM == baseLaunch,
+    string.format("Hotkey [Alt+J] lowers 2-Step Launch RPM -250 (back to %d)", baseLaunch))
+
+  -- 5) Hotkey [U] (setAlsManualHold): <=20% deadzone, stationary proportional 45% vs 100%, moving Rolling ALS, clean release!
+  -- Start stationary launch test from rest (turbo at idle spool, just like stopped at the line)
+  if dev.turbocharger and dev.turbocharger.reset then dev.turbocharger.reset() end
+  ecu.setAlsManualHold(true)
+  -- 5a) Deadzone (15% throttle): ZERO ALS boost & standby
+  stepAlsPhysics(ecu, dev, 1600, 0.15, 0, 0.0, 0.6)
+  local pDead = ecu.getDebugState().payload.antiLag
+  check(pDead.state == "standby" and pDead.antilagCoef < 0.02 and pDead.targetBoostPSI == 0,
+    "Hotkey [U] at 15% throttle stays in deadzone (standby, zero boost, zero bangs)")
+
+  -- 5b) Stationary 45% throttle vs 100% throttle proportional boost from rest
+  if dev.turbocharger and dev.turbocharger.reset then dev.turbocharger.reset() end
+  stepAlsPhysics(ecu, dev, baseLaunch + 100, 0.45, 0, 0.0, 1.0)
+  local pMid = ecu.getDebugState().payload.antiLag
+  local midBoost = pMid.boostPSI
+  local midTarget = pMid.targetBoostPSI
+  local ctxAls = ecu.getDebugState().activeContext.alsState
+  local cutAtLaunch = (dev.ignitionCutTime or 0) > 0 or ctxAls.sparkCutLatched
+
+  stepAlsPhysics(ecu, dev, baseLaunch + 100, 1.00, 0, 0.0, 1.2)
+  local pFull = ecu.getDebugState().payload.antiLag
+  local fullBoost = pFull.boostPSI
+  local fullTarget = pFull.targetBoostPSI
+  check(pMid.state == "launch" and cutAtLaunch and math.abs(midBoost - midTarget) < 1.5 and fullTarget > midTarget * 2.5 and fullBoost > midBoost + 8.0,
+    string.format("Hotkey [U] stationary scales boost proportionally (45%%->%.1f/%.1f PSI vs 100%%->%.1f/%.1f PSI) & cuts spark at 2-Step RPM",
+      midBoost, midTarget, fullBoost, fullTarget))
+
+  -- 5c) Moving Rolling Anti-Lag (90 km/h = 25 m/s + 85% throttle): locks rollingRPM & builds boost!
+  ecu.setAlsManualHold(false)
+  ecu.setAlsManualHold(true)
+  stepAlsPhysics(ecu, dev, 4600, 0.85, 3, 25.0, 1.0)
+  local pRoll = ecu.getDebugState().payload.antiLag
+  check(pRoll.state == "rolling" and pRoll.rollingRPM >= 4500 and pRoll.rollingRPM <= 4700 and pRoll.boostPSI > 8.0,
+    string.format("Hotkey [U] moving engages Rolling ALS (locked %d RPM, boost=%.1f PSI)", pRoll.rollingRPM, pRoll.boostPSI))
+
+  -- 5d) Release [U]: immediately clears spark cut, rolling lock & wastegate override
+  ecu.setAlsManualHold(false)
+  check(ecu.getDebugState().payload.antiLag.manualHold == false and ecu.getDebugState().payload.antiLag.rollingRPM == 0
+    and dev._alsWgOverrideActive ~= true and (dev.ignitionCutTime or 0) == 0,
+    "Releasing [U] cleanly cancels Rolling ALS, spark cut & wastegate override")
+
+  -- 6) Hotkey [Shift+U] (toggleAlsLaunch): stationary brake + throttle opens clutch & builds proportional boost
+  ecu.toggleAlsLaunch()
+  check(ecu.getDebugState().payload.antiLag.launchEnabled == true, "Hotkey [Shift+U] enables 2-Step Launch Control")
+  input.brake = 0.8
+  electrics.values.brake = 0.8
+  electrics.values.clutchRatio = 1.0
+  stepAlsPhysics(ecu, dev, baseLaunch + 80, 0.90, 1, 0.0, 1.0)
+  local pLaunch = ecu.getDebugState().payload.antiLag
+  check(pLaunch.state == "launch" and electrics.values.clutchRatio == 0 and pLaunch.boostPSI > 8.0,
+    string.format("2-Step [Shift+U] opens clutch assist & builds real launch boost (%.1f PSI)", pLaunch.boostPSI))
+  input.brake = 0
+  electrics.values.brake = 0
+  ecu.toggleAlsLaunch()
+
+  -- 7) Vehicle Reset ('R') preserves ALS enabled/mode/launch settings & re-calibrates smoothly
+  ecu.setAlsMode("rally", true)
+  ecu.setAlsLaunch(true, true)
+  ecu.onReset()
+  ecu.updateGFX(1/60)
+  local pAfterReset = ecu.getDebugState().payload.antiLag
+  check(pAfterReset.isEnabled == true and pAfterReset.selectedMode == "rally" and pAfterReset.launchEnabled == true and pAfterReset.launchRPM == baseLaunch,
+    "Vehicle Reset ('R') preserves ALS enabled/mode/2-Step settings and re-syncs turbo calibration")
+
+  -- 8) Profile persistence & Factory Reset
+  ecu.applySavedProfile("mainEngine", {
+    activeStageId = "stage2",
+    alsConfig = { selectedMode = "street", launchRPM = 3500 }
+  })
+  local pProf = ecu.getDebugState().payload.antiLag
+  check(pProf.selectedMode == "street" and pProf.launchRPM == 3500,
+    "Saved profile cleanly restores ALS mode (street) and 2-Step Launch RPM (3500)")
+
+  ecu.resetProfileToFactory()
+  local pFact = ecu.getDebugState().payload.antiLag
+  check(pFact.isEnabled == false and pFact.launchEnabled == false and pFact.selectedMode == "sport",
+    "Factory Reset turns ALS/2-Step OFF and restores default ALS settings")
+
+  -- 9) Naturally Aspirated vehicle: rejects turbo ALS cleanly, supports 2-Step Launch Control!
+  local ecuNA, devNA = makeEngineVehicle(vehicles.na_covet)
+  ecuNA.setUiLang("tr")
+  local okTurboAls = ecuNA.toggleAls()
+  check(okTurboAls == false and ecuNA.getDebugState().payload.antiLag.hasTurbo == false and ecuNA.getDebugState().payload.antiLag.state == "noturbo",
+    "NA vehicle cleanly rejects turbo ALS & reports noturbo state")
+  ecuNA.toggleAlsLaunch()
+  local naLaunchRpm = ecuNA.getDebugState().payload.antiLag.launchRPM
+  input.brake = 0.8
+  electrics.values.brake = 0.8
+  stepAlsPhysics(ecuNA, devNA, naLaunchRpm + 100, 0.90, 0, 0.0, 0.5)
+  check(ecuNA.getDebugState().payload.antiLag.state == "launch" and ((devNA.ignitionCutTime or 0) > 0 or ecuNA.getDebugState().activeContext.alsState.sparkCutLatched),
+    string.format("NA vehicle supports 2-Step Launch Control at %d RPM", naLaunchRpm))
+  input.brake = 0
+  electrics.values.brake = 0
+
+  -- 10) Diesel vehicle: rolling coal soot with ZERO flame particles!
+  local ecuD, devD = makeEngineVehicle(vehicles.diesel_vivace)
+  ecuD.setAlsMode("rally", true)
+  stepAlsPhysics(ecuD, devD, 3400, 0.0, 3, 25.0, 1.0)
+  local pDiesel = ecuD.getDebugState().payload.antiLag
+  check(pDiesel.isDiesel == true and pDiesel.smokeBurstCount > 0 and pDiesel.flameBurstCount == 0,
+    string.format("Diesel ALS emits dense black soot (%d puffs) with ZERO flame bursts (%d)", pDiesel.smokeBurstCount, pDiesel.flameBurstCount))
 end
 
 print(string.format("\n========================================"))
