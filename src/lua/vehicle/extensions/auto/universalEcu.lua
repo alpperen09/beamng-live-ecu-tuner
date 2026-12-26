@@ -65,7 +65,8 @@ local function getContextExtras(ctx)
     fuelProfile = fuelProfile,
     valveCfg = ctx.valveCfg,
     revCfg = ctx.revCfg,
-    revState = ctx.revState
+    revState = ctx.revState,
+    durabilityCfg = ctx.durabilityCfg
   }
 end
 
@@ -115,6 +116,8 @@ local function buildFullStatePayload()
       thermalsEnabled = b.thermalsEnabled,
       gearboxType = b.gearboxType,
       maxGearIndex = b.maxGearIndex,
+      hasClutch = b.hasClutch == true,
+      clutchType = b.clutchType or "none",
       maxTorqueRating = b.maxTorqueRating,
       hasTorqueRating = b.hasTorqueRating,
       maxPhysicalRPM = b.maxPhysicalRPM,
@@ -188,6 +191,10 @@ local function buildFullStatePayload()
         knockResist = fuelProfile.knockResist
       },
       available = raceFuel.getAvailableFuels(b)
+    },
+    durability = {
+      indestructibleEngine = ctx.durabilityCfg and ctx.durabilityCfg.indestructibleEngine == true or false,
+      indestructibleClutch = ctx.durabilityCfg and ctx.durabilityCfg.indestructibleClutch == true or false
     }
   }
 end
@@ -301,7 +308,8 @@ local function notifyGESaveProfile(ctx, silent)
     exhaustValveConfig = ctx.valveCfg,
     coldStartConfig = ctx.coldCfg,
     fuelId = ctx.fuelId,
-    fuelQuality = ctx.fuelQuality or "clean"
+    fuelQuality = ctx.fuelQuality or "clean",
+    durabilityConfig = ctx.durabilityCfg
   }
   local encoded = serialize(profileData)
   obj:queueGameEngineLua(string.format(
@@ -462,7 +470,11 @@ local function initVehicleEngines()
         coldCfg = coldStart.defaultConfig(),
         coldState = coldStart.newState(baseline),
         fuelId = raceFuel.defaultFuelId(baseline),
-        fuelQuality = raceFuel.defaultQualityId()
+        fuelQuality = raceFuel.defaultQualityId(),
+        durabilityCfg = {
+          indestructibleEngine = false,
+          indestructibleClutch = false
+        }
       }
       if not selectedEngineName then
         selectedEngineName = baseline.engineName
@@ -908,6 +920,50 @@ function M.setThermalProtectionMode(mode)
   return true
 end
 
+function M.setDurabilityConfig(rawCfg, showToast)
+  local ctx = getActiveContext()
+  if not ctx or type(rawCfg) ~= "table" then return false end
+  ctx.durabilityCfg = ctx.durabilityCfg or { indestructibleEngine = false, indestructibleClutch = false }
+
+  local changedEngine = (rawCfg.indestructibleEngine ~= nil)
+  local changedClutch = (rawCfg.indestructibleClutch ~= nil)
+  if changedEngine then
+    ctx.durabilityCfg.indestructibleEngine = (rawCfg.indestructibleEngine == true)
+  end
+  if changedClutch then
+    ctx.durabilityCfg.indestructibleClutch = (rawCfg.indestructibleClutch == true)
+  end
+
+  local msg = nil
+  local icon = "engine"
+  if showToast ~= false then
+    if changedEngine and not changedClutch then
+      local on = ctx.durabilityCfg.indestructibleEngine
+      msg = isTr()
+        and ("Indestructible Engine: " .. (on and "AÇIK (Yüksek Tork & Devir Koruması)" or "KAPALI"))
+        or ("Indestructible Engine: " .. (on and "ON (No Over-Torque / Over-Rev Blowup)" or "OFF"))
+      icon = "engine"
+    elseif changedClutch and not changedEngine then
+      local on = ctx.durabilityCfg.indestructibleClutch
+      msg = isTr()
+        and ("Indestructible Clutch: " .. (on and "AÇIK (Sıyırma & Yanma Engelli)" or "KAPALI"))
+        or ("Indestructible Clutch: " .. (on and "ON (No Slip / Burn)" or "OFF"))
+      icon = "transmissionM"
+    else
+      msg = isTr()
+        and string.format("Koruma: Motor %s | Debriyaj %s",
+          ctx.durabilityCfg.indestructibleEngine and "AÇIK" or "KAPALI",
+          ctx.durabilityCfg.indestructibleClutch and "AÇIK" or "KAPALI")
+        or string.format("Shields: Engine %s | Clutch %s",
+          ctx.durabilityCfg.indestructibleEngine and "ON" or "OFF",
+          ctx.durabilityCfg.indestructibleClutch and "ON" or "OFF")
+      icon = "engine"
+    end
+  end
+
+  return applyContextConfig(ctx, ctx.activeConfig, true, showToast ~= false, msg, "vehicle.universalEcu.durability", icon)
+end
+
 function M.serviceEngine()
   local ctx = getActiveContext()
   if not ctx then return false end
@@ -964,6 +1020,10 @@ function M.resetProfileToFactory()
   ctx.coldCfg = coldStart.defaultConfig()
   ctx.fuelId = raceFuel.defaultFuelId(ctx.baseline)
   ctx.fuelQuality = raceFuel.defaultQualityId()
+  ctx.durabilityCfg = {
+    indestructibleEngine = false,
+    indestructibleClutch = false
+  }
   wearThermals.serviceEngine(ctx.wearState, ctx.device, ctx.baseline, raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality))
   local msg = isTr()
     and ("ECU: Fabrika ayarlarına sıfırlandı (" .. string.upper(ctx.baseline.vehicleModel) .. ")")
@@ -1005,6 +1065,12 @@ function M.applySavedProfile(engineName, profileData)
   end
   if type(profileData.coldStartConfig) == "table" then
     ctx.coldCfg = coldStart.sanitizeConfig(profileData.coldStartConfig)
+  end
+  if type(profileData.durabilityConfig) == "table" then
+    ctx.durabilityCfg = {
+      indestructibleEngine = profileData.durabilityConfig.indestructibleEngine == true,
+      indestructibleClutch = profileData.durabilityConfig.indestructibleClutch == true
+    }
   end
   if type(profileData.customConfig) == "table" then
     local sanitizedCustom = calibrator.sanitizeConfig(profileData.customConfig, ctx.suite, ctx.baseline)
@@ -1096,8 +1162,8 @@ local function updateGFX(dt)
     coldStart.updateGFX(ctx.coldState, ctx.device, ctx.baseline, ctx.coldCfg, fuelProfile, dt)
     exhaustValve.updateGFX(ctx.valveState, ctx.device, ctx.baseline, ctx.valveCfg, ctx.activeConfig.stageId, ctx.coldState.barkFrac, dt)
     advancedRevLimiter.updateGFX(ctx.revState, ctx.device, ctx.baseline, ctx.revCfg, ctx.valveState.valveOpenFrac, fuelProfile, dt)
-    wearThermals.updateGFX(ctx.wearState, ctx.device, ctx.baseline, ctx.activeConfig, dt, fuelProfile)
-    runtime.updateRuntimeGFX(ctx.device, ctx.baseline, ctx.activeConfig, ctx.wearState, ctx.wearState, ctx.coldState, ctx.valveState, fuelProfile, dt)
+    wearThermals.updateGFX(ctx.wearState, ctx.device, ctx.baseline, ctx.activeConfig, dt, fuelProfile, ctx.durabilityCfg)
+    runtime.updateRuntimeGFX(ctx.device, ctx.baseline, ctx.activeConfig, ctx.wearState, ctx.wearState, ctx.coldState, ctx.valveState, fuelProfile, dt, ctx.durabilityCfg)
   end
 
   telemetrySendTimer = telemetrySendTimer + dt

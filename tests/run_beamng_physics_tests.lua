@@ -166,7 +166,10 @@ energyStorage = {
 
 powertrain = {
   currentGravity = -9.81,
+  stabilityCoef = 250,
   engineData = {},
+  calculateTreeInertia = nop,
+  dumpsDeviceData = function() return "" end,
   getDevice = function(name) return activePowertrainDevices[name] end,
   getDevicesByCategory = function(cat)
     local out = {}
@@ -1379,6 +1382,183 @@ do
   check(afterRestore == false and triggeredEvents["UniversalEcuUiVisibility"] and triggeredEvents["UniversalEcuUiVisibility"].hidden == false
     and #sentMessages > beforeShow and lastMsg().icon == "cogs",
     "UI hide hotkey [Alt+E] pressed while hidden restores UI & notifies")
+end
+
+-- ============================================================================
+-- TEST 15: INDESTRUCTIBLE ENGINE & INDESTRUCTIBLE CLUTCH (REAL BEAMNG PHYSICS)
+-- ============================================================================
+print("\n=== TEST 15: INDESTRUCTIBLE ENGINE & INDESTRUCTIBLE CLUTCH ===")
+do
+  local frictionClutchFactory = require("powertrain/frictionClutch")
+  local dctFactory = require("powertrain/dctGearbox")
+  local tcFactory = require("powertrain/torqueConverter")
+
+  -- 1) Control: Verify high torque ACTUALLY blows up combustionEngine when Indestructible Engine is OFF
+  local ecuCtrl, devCtrl = makeEngineVehicle(vehicles.turbo_vivace)
+  devCtrl.maxTorqueRating = 420
+  devCtrl.maxOverTorqueDamage = 250
+  devCtrl.combustionTorque = 1800
+  for _ = 1, 30 do
+    devCtrl:updateGFX(0.05)
+  end
+  check(devCtrl.isBroken == true and damageTracker.getDamage("engine", "catastrophicOverTorqueDamage") == true,
+    "Control: Extreme over-torque (1800 Nm vs 420 Nm rating) blows up unprotected BeamNG engine")
+
+  -- 2) Indestructible Engine ON: survives massive over-torque (2500 Nm), over-rev (14000 RPM) & thermal spikes!
+  local ecuEng, devEng = makeEngineVehicle(vehicles.turbo_vivace)
+  ecuEng.setUiLang("tr")
+  local beforeMsg = #sentMessages
+  ecuEng.setDurabilityConfig({ indestructibleEngine = true }, true)
+  local mEng = sentMessages[#sentMessages]
+  check(#sentMessages > beforeMsg and mEng and mEng.icon == "engine" and ecuEng.getDebugState().payload.durability.indestructibleEngine == true,
+    "Indestructible Engine ON activates shield & sends native engine toast")
+
+  devEng.combustionTorque = 2500
+  devEng.outputAV1 = 14000 * 0.104719755
+  if devEng.thermals then
+    devEng.thermals.coolantTemperature = 132
+    devEng.thermals.oilTemperature = 162
+    devEng.thermals.cylinderWallTemperature = 190
+  end
+  for _ = 1, 40 do
+    devEng:updateGFX(0.05)
+    ecuEng.updateGFX(0.05)
+  end
+  check(devEng.isBroken == false and devEng.overTorqueDamage == 0 and devEng.overRevDamage == 0
+    and not damageTracker.getDamage("engine", "catastrophicOverTorqueDamage")
+    and not damageTracker.getDamage("engine", "catastrophicOverrevDamage")
+    and (not devEng.thermals or (devEng.thermals.coolantTemperature <= 112 and devEng.thermals.oilTemperature <= 138)),
+    "Indestructible Engine prevents blowup under 2500 Nm over-torque, 14k RPM over-rev & meltdown temps")
+
+  -- Turning Indestructible Engine OFF restores calibrated mechanical torque rating
+  ecuEng.setDurabilityConfig({ indestructibleEngine = false }, false)
+  check(devEng.maxTorqueRating > 0 and math.abs(devEng.maxTorqueRating - vehicles.turbo_vivace.mainEngine.maxTorqueRating) < 100,
+    string.format("Indestructible Engine OFF restores factory torque rating (%.0f Nm)", devEng.maxTorqueRating))
+
+  -- 3) Real BeamNG frictionClutch.lua: stock slips at 450 Nm; Indestructible Clutch holds >2400 Nm with zero burn & zero NaN!
+  local ecuCl, devCl = makeEngineVehicle(vehicles.turbo_vivace)
+  local dummyGearbox = activePowertrainDevices["gearbox"]
+  dummyGearbox.cumulativeInertia = 0.25
+  dummyGearbox.cumulativeGearRatio = 3.2
+  dummyGearbox.maxCumulativeGearRatio = 3.2
+  dummyGearbox.transmissionNodeID = 0
+
+  local clutch = frictionClutchFactory.new({
+    name = "clutch",
+    type = "frictionClutch",
+    inputName = "mainEngine",
+    inputIndex = 1,
+    lockTorque = 450,
+    thermalsEnabled = true,
+    maxSafeClutchTemp = 260,
+    maxClutchTemp = 450
+  })
+  clutch.parent = devCl
+  clutch.children = { dummyGearbox }
+  clutch:validate()
+  clutch:calculateInertia()
+  activePowertrainDevices["clutch"] = clutch
+
+  -- Re-init ECU so engineAnalyzer snapshots the newly attached clutch!
+  ecuCl.onVehicleLoaded()
+  ecuCl.setUiLang("tr")
+  check(ecuCl.getDebugState().payload.vehicleInfo.hasClutch == true and ecuCl.getDebugState().payload.vehicleInfo.clutchType == "frictionClutch",
+    "Engine analyzer detects real BeamNG frictionClutch attached to engine")
+
+  -- Control: Stock 450 Nm clutch slips & caps transmitted torque under large avDiff (1.0s slip -> real heating!)
+  electrics.values.clutchRatio = 1.0
+  clutch.inputAV = 450
+  clutch.outputAV1 = 350
+  local peakStockClutchTq = 0
+  for _ = 1, 2000 do
+    clutch:torqueUpdate(0.0005)
+    if clutch.outputTorque1 > peakStockClutchTq then peakStockClutchTq = clutch.outputTorque1 end
+  end
+  clutch:updateGFX(1.0)
+  local stockTempAfterSlip = clutch.clutchTemperature
+  check(peakStockClutchTq <= 460 and stockTempAfterSlip > 25,
+    string.format("Control: Stock 450 Nm frictionClutch slips/caps at %.1f Nm & heats up (%.1f C)", peakStockClutchTq, stockTempAfterSlip))
+
+  -- Indestructible Clutch ON: holds massive torque with zero slip, zero heat, and zero NaN when pedal pressed!
+  local beforeClMsg = #sentMessages
+  ecuCl.setDurabilityConfig({ indestructibleClutch = true }, true)
+  local mCl = sentMessages[#sentMessages]
+  check(#sentMessages > beforeClMsg and mCl and mCl.icon == "transmissionM" and clutch.lockTorque >= 30000,
+    string.format("Indestructible Clutch ON boosts lockTorque to %.0f Nm & notifies (icon=transmissionM)", clutch.lockTorque))
+
+  electrics.values.clutchRatio = 1.0
+  clutch.inputAV = 450
+  clutch.outputAV1 = 350
+  local peakShieldClutchTq = 0
+  for _ = 1, 600 do
+    clutch:torqueUpdate(0.0005)
+    if clutch.outputTorque1 > peakShieldClutchTq then peakShieldClutchTq = clutch.outputTorque1 end
+  end
+  clutch:updateGFX(0.1)
+  ecuCl.updateGFX(0.05)
+  check(peakShieldClutchTq > 2400 and clutch.thermalEfficiency == 1 and not clutch.clutchPermanentlyDamaged and clutch.clutchThermalsEnabledCoef == 0,
+    string.format("Indestructible Clutch transmits %.0f Nm without slipping or overheating (thermalEff=1.0)", peakShieldClutchTq))
+
+  -- Verify pressing clutch pedal (clutchRatio = 0) stays completely finite (no 0 * inf = NaN!)
+  electrics.values.clutchRatio = 0.0
+  clutch:torqueUpdate(0.0005)
+  check(clutch.clutchAngle == clutch.clutchAngle and clutch.outputTorque1 == clutch.outputTorque1,
+    "Indestructible Clutch pedal disengage (clutchRatio=0) produces zero NaN")
+
+  -- Indestructible Clutch OFF restores exact factory 450 Nm lockTorque & thermals
+  ecuCl.setDurabilityConfig({ indestructibleClutch = false }, false)
+  check(clutch.lockTorque == 450 and clutch.clutchThermalsEnabledCoef == 1,
+    "Indestructible Clutch OFF restores exact factory 450 Nm lockTorque & thermals")
+
+  -- 4) Real BeamNG dctGearbox & torqueConverter also protected & restored cleanly!
+  local dct = dctFactory.new({
+    name = "dct",
+    type = "dctGearbox",
+    inputName = "mainEngine",
+    inputIndex = 1,
+    gearRatios = { -3.1, 0, 3.5, 2.2, 1.5, 1.0 },
+    lockTorque = 480
+  })
+  dct.parent = devCl
+  dct.children = { dummyGearbox }
+  dct:validate()
+  dct:calculateInertia()
+
+  local tc = tcFactory.new({
+    name = "tc",
+    type = "torqueConverter",
+    inputName = "mainEngine",
+    inputIndex = 1,
+    lockupClutchTorque = 350,
+    converterTorque = 500
+  })
+  tc.parent = devCl
+  tc.children = { dummyGearbox }
+  tc:validate()
+  tc:calculateInertia()
+
+  activePowertrainDevices["dct"] = dct
+  activePowertrainDevices["tc"] = tc
+  ecuCl.onVehicleLoaded()
+  ecuCl.setDurabilityConfig({ indestructibleClutch = true }, false)
+  check(dct.lockTorque >= 30000 and tc.lockupClutchTorque >= 30000 and tc.converterTorque >= 30000,
+    "Indestructible Clutch protects real BeamNG dctGearbox & torqueConverter lockup/converter torque")
+  ecuCl.setDurabilityConfig({ indestructibleClutch = false }, false)
+  check(dct.lockTorque == 480 and tc.lockupClutchTorque == 350 and tc.converterTorque == 500,
+    "Indestructible Clutch OFF restores exact factory DCT & Torque Converter limits")
+
+  -- 5) Persistence round-trip & Factory Reset
+  ecuCl.applySavedProfile("mainEngine", {
+    activeStageId = "stage2",
+    durabilityConfig = { indestructibleEngine = true, indestructibleClutch = true }
+  })
+  local dSaved = ecuCl.getDebugState().payload.durability
+  check(dSaved.indestructibleEngine == true and dSaved.indestructibleClutch == true,
+    "Saved vehicle profile restores Indestructible Engine & Clutch toggles")
+  ecuCl.resetProfileToFactory()
+  local dReset = ecuCl.getDebugState().payload.durability
+  check(dReset.indestructibleEngine == false and dReset.indestructibleClutch == false,
+    "Factory Reset cleanly disables Indestructible Engine & Clutch and restores stock limits")
 end
 
 print(string.format("\n========================================"))

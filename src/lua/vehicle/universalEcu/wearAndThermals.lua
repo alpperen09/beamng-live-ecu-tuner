@@ -373,10 +373,11 @@ function M.importPersistData(state, data, baseline, fuelProfile)
 end
 
 -- Update thermal model, thermal protection, real wear, oil burning, and knock audio every GFX tick
-function M.updateGFX(state, device, baseline, cfg, dt, fuelProfile)
+function M.updateGFX(state, device, baseline, cfg, dt, fuelProfile, durabilityCfg)
   if not state or not device or not baseline or not cfg or dt <= 0 then
     return
   end
+  local engineShielded = (durabilityCfg and durabilityCfg.indestructibleEngine == true) or false
 
   local dtClamped = min(dt, 0.1)
   local thermals = device.thermals
@@ -475,8 +476,8 @@ function M.updateGFX(state, device, baseline, cfg, dt, fuelProfile)
   local targetLimpRPM = nil
   local reason = ""
 
-  if mode == "off" or not hasThermals then
-    state.protectionStatus = (mode == "off") and "disabled" or "normal"
+  if mode == "off" or not hasThermals or engineShielded then
+    state.protectionStatus = (mode == "off" and not engineShielded) and "disabled" or "normal"
     state.protectionReason = ""
     state.limpLatched = false
   else
@@ -527,7 +528,7 @@ function M.updateGFX(state, device, baseline, cfg, dt, fuelProfile)
   -- 4) Real Subsystem Mechanical Wear, Oil Burning, Oil Degradation & Knock Physics
   local stressRate = 0
   local knockRisk = 0
-  local rateMult = M.WEAR_RATE_MULTS[state.wearRateMode] or 1.0
+  local rateMult = engineShielded and 0 or (M.WEAR_RATE_MULTS[state.wearRateMode] or 1.0)
 
   if engineRunning then
     local torqueRating = baseline.hasTorqueRating and baseline.maxTorqueRating or (baseline.stockDyno.maxTorqueNm * 1.45)
@@ -587,7 +588,7 @@ function M.updateGFX(state, device, baseline, cfg, dt, fuelProfile)
     end
 
     -- Real ECU Knock Timing Retard under severe detonation (pulls torque transiently!)
-    local targetKnockRetard = knockRisk > 0.52 and clampVal(1.0 - (knockRisk - 0.52) * 0.24, 0.86, 1.0) or 1.0
+    local targetKnockRetard = (not engineShielded and knockRisk > 0.52) and clampVal(1.0 - (knockRisk - 0.52) * 0.24, 0.86, 1.0) or 1.0
     state.knockRetardCoef = state.knockRetardCoef + (targetKnockRetard - state.knockRetardCoef) * min(dtClamped * 6.0, 1.0)
 
     local totalStress = torqueStress + rpmStress + boostStress + thermalStress + knockRisk * 1.15 + oilStarve * 2.8

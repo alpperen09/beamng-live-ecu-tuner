@@ -256,7 +256,14 @@ angular.module('beamng.apps')
       afterfireOff: 'OFF',
       afterfireMild: 'MILD',
       afterfireSport: 'SPORT',
-      afterfireRace: 'RACE'
+      afterfireRace: 'RACE',
+      durabilityTitle: 'ENGINE & CLUTCH PROTECTION',
+      shieldActive: 'SHIELD ACTIVE',
+      indestructibleEngine: 'Indestructible Engine',
+      indestructibleEngineSub: 'No over-torque / over-rev blowup',
+      indestructibleClutch: 'Indestructible Clutch',
+      indestructibleClutchSub: 'No high-torque slip or burn',
+      shieldedUnlimited: 'UNLIMITED (SHIELD)'
     },
     tr: {
       title: 'UNIVERSAL ECU',
@@ -512,7 +519,14 @@ angular.module('beamng.apps')
       afterfireOff: 'KAPALI',
       afterfireMild: 'HAFİF',
       afterfireSport: 'SPOR',
-      afterfireRace: 'YARIŞ'
+      afterfireRace: 'YARIŞ',
+      durabilityTitle: 'MOTOR & DEBRİYAJ KORUMASI',
+      shieldActive: 'KORUMA AKTİF',
+      indestructibleEngine: 'Indestructible Engine',
+      indestructibleEngineSub: 'Yüksek torkta patlamayı engeller',
+      indestructibleClutch: 'Indestructible Clutch',
+      indestructibleClutchSub: 'Yüksek torkta sıyırmayı engeller',
+      shieldedUnlimited: 'LİMİTSİZ (KORUMALI)'
     }
   };
 
@@ -612,6 +626,7 @@ angular.module('beamng.apps')
     .uecu-pill-btn:hover { background: rgba(255, 106, 0, 0.22); border-color: #ff6a00; color: #fff; }
     .uecu-pill-btn.active { background: #ff6a00; border-color: #ff6a00; color: #0b0e14; }
     .uecu-pill-btn.active-cyan { background: #0ea5e9; border-color: #38e2ff; color: #061018; }
+    .uecu-pill-btn.active-green { background: #16a34a; border-color: #4ade80; color: #052e16; font-weight: 800; }
 
     .uecu-alert {
       padding: 5px 10px;
@@ -1241,17 +1256,55 @@ angular.module('beamng.apps')
         </div>
       </div>
 
+      <!-- ENGINE & CLUTCH PROTECTION (INDESTRUCTIBLE ENGINE & INDESTRUCTIBLE CLUTCH) -->
+      <div class="uecu-panel">
+        <div class="uecu-panel-hdr">
+          <span>{{ tr('durabilityTitle') }}</span>
+          <span class="uecu-badge green" ng-if="ecu.durability && (ecu.durability.indestructibleEngine || ecu.durability.indestructibleClutch)">
+            {{ tr('shieldActive') }}
+          </span>
+        </div>
+        <div class="uecu-toggle-grid">
+          <div class="uecu-toggle-row" ng-style="ecu.durability.indestructibleEngine ? {'border-color':'rgba(34,197,94,0.55)','background':'rgba(20,83,45,0.22)'} : {}">
+            <div style="display:flex; flex-direction:column; gap:1px; min-width:0; padding-right:4px;">
+              <span style="font-weight:800; color:#eef4ff;">{{ tr('indestructibleEngine') }}</span>
+              <span style="font-size:8.5px; color:#8d9eb8;">{{ tr('indestructibleEngineSub') }}</span>
+            </div>
+            <button class="uecu-pill-btn"
+                    ng-class="{'active-green': ecu.durability.indestructibleEngine}"
+                    ng-click="toggleIndestructibleEngine()">
+              {{ ecu.durability.indestructibleEngine ? 'ON' : 'OFF' }}
+            </button>
+          </div>
+          <div class="uecu-toggle-row" ng-style="ecu.durability.indestructibleClutch ? {'border-color':'rgba(34,197,94,0.55)','background':'rgba(20,83,45,0.22)'} : {}">
+            <div style="display:flex; flex-direction:column; gap:1px; min-width:0; padding-right:4px;">
+              <span style="font-weight:800; color:#eef4ff;">{{ tr('indestructibleClutch') }}</span>
+              <span style="font-size:8.5px; color:#8d9eb8;">{{ tr('indestructibleClutchSub') }}</span>
+            </div>
+            <button class="uecu-pill-btn"
+                    ng-class="{'active-green': ecu.durability.indestructibleClutch}"
+                    ng-click="toggleIndestructibleClutch()">
+              {{ ecu.durability.indestructibleClutch ? 'ON' : 'OFF' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="uecu-panel">
         <div class="uecu-panel-hdr">
           <span>{{ tr('autoCalTitle') }}</span>
-          <span class="uecu-badge" ng-class="stressBadgeClass(ecu.comparison.delta.mechLoadPct)">
+          <span class="uecu-badge green" ng-if="ecu.durability && ecu.durability.indestructibleEngine">
+            {{ tr('shieldActive') }}
+          </span>
+          <span class="uecu-badge" ng-if="!(ecu.durability && ecu.durability.indestructibleEngine)" ng-class="stressBadgeClass(ecu.comparison.delta.mechLoadPct)">
             {{ tr('mechStress') }}: {{ ecu.comparison.delta.mechLoadPct | number:0 }}%
           </span>
         </div>
         <div class="uecu-kv-grid">
           <div class="uecu-kv">
             <span>{{ tr('mechLimit') }}</span>
-            <strong>{{ ecu.vehicleInfo.hasTorqueRating ? (ecu.vehicleInfo.maxTorqueRating + ' Nm') : tr('unlimited') }}</strong>
+            <strong ng-if="ecu.durability && ecu.durability.indestructibleEngine" class="pos">{{ tr('shieldedUnlimited') }}</strong>
+            <strong ng-if="!(ecu.durability && ecu.durability.indestructibleEngine)">{{ ecu.vehicleInfo.hasTorqueRating ? (ecu.vehicleInfo.maxTorqueRating + ' Nm') : tr('unlimited') }}</strong>
           </div>
           <div class="uecu-kv">
             <span>{{ tr('blockMat') }}</span>
@@ -2147,7 +2200,8 @@ angular.module('beamng.apps')
         revLimiter: { config: { style: 'oem_fuel', soundBank: 'auto', cutRateHz: 16, rpmDrop: 180, flameIntensityPct: 45, soundVolumePct: 85 } },
         exhaustValve: { config: { mode: 'comfort', tone: 'oem', manualPct: 50, autoOpenRPM: 3400, autoOpenThrottlePct: 62 }, openPct: 25 },
         coldStart: { config: { enabled: true, startColdOnSpawn: false, ambientMode: 'auto', coldProtection: true, loudCatWarmup: true }, phase: 'warm' },
-        raceFuel: { fuelId: 'pump_95', qualityId: 'clean', activeSource: 'stage', profile: { label: '95 RON Standard', rating: '95 RON', stoichAfr: 14.7, boostBonusPSI: 0, burnRatePct: 0, coolingPct: 0, knockResist: 1.0 }, available: [] }
+        raceFuel: { fuelId: 'pump_95', qualityId: 'clean', activeSource: 'stage', profile: { label: '95 RON Standard', rating: '95 RON', stoichAfr: 14.7, boostBonusPSI: 0, burnRatePct: 0, coolingPct: 0, knockResist: 1.0 }, available: [] },
+        durability: { indestructibleEngine: false, indestructibleClutch: false }
       };
 
       scope.tel = {
@@ -2686,6 +2740,20 @@ angular.module('beamng.apps')
       scope.selectStage = function (stageId) {
         clearEditingLocks();
         runVlua(`if extensions.universalEcu then extensions.universalEcu.setStage(${JSON.stringify(stageId)}, true) end`);
+      };
+
+      scope.toggleIndestructibleEngine = function () {
+        if (!scope.ecu.durability) scope.ecu.durability = { indestructibleEngine: false, indestructibleClutch: false };
+        const nextVal = !scope.ecu.durability.indestructibleEngine;
+        scope.ecu.durability.indestructibleEngine = nextVal;
+        runVlua(`if extensions.universalEcu then extensions.universalEcu.setDurabilityConfig({indestructibleEngine=${nextVal ? 'true' : 'false'}}, true) end`);
+      };
+
+      scope.toggleIndestructibleClutch = function () {
+        if (!scope.ecu.durability) scope.ecu.durability = { indestructibleEngine: false, indestructibleClutch: false };
+        const nextVal = !scope.ecu.durability.indestructibleClutch;
+        scope.ecu.durability.indestructibleClutch = nextVal;
+        runVlua(`if extensions.universalEcu then extensions.universalEcu.setDurabilityConfig({indestructibleClutch=${nextVal ? 'true' : 'false'}}, true) end`);
       };
 
       function formatCustomFieldToast(field) {

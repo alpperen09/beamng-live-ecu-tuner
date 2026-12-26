@@ -30,7 +30,7 @@
 | Sıra | Sekme | İçerik |
 | :-: | :--- | :--- |
 | **1** | **`SİSTEM`** | Termal koruma (`Sıkı / Dengeli / Kapalı`), 6 canlı sıcaklık/ısı sensörü, kayıtlı araç profilleri ve `Alt + E` kısayol bilgisi. |
-| **2** | **`TUNING`** | `STOCK`, `STAGE 1`, `STAGE 2`, `STAGE 3`, `CUSTOM` seçimleri, güç/tork/basınç/kesici fark özetleri, otomatik kalibrasyon profili ve profil kaydet/sıfırla. |
+| **2** | **`TUNING`** | `STOCK`, `STAGE 1`, `STAGE 2`, `STAGE 3`, `CUSTOM` seçimleri, **`Indestructible Engine`** & **`Indestructible Clutch`** korumaları, güç/tork/basınç/kesici fark özetleri, otomatik kalibrasyon profili ve profil kaydet/sıfırla. |
 | **3** | **`MAP`** | Canlı özel harita kaydırıcıları (Alt/Orta/Üst devir tork, genel güç çarpanı, turbo basınç & spool, SC kasnak & bypass, devir kesici, gaz tepkisi, AFR zenginleştirme, egzoz patlatma/burble). |
 | **4** | **`BOOST`** | Canlı vites bazlı boost kontrolü (`G1..Gn`) ve hazır rampalar (`Islak Tutunma`, `Cadde`, `Drag`, `%100 Sabit`). |
 | **5** | **`YAKIT`** | Tüm yakıtlar renk kodlu tek sekmede: **Mavi (Performans/Yarış)**, **Yeşil (Normal/Standart + Temiz)** ve **Kırmızı (Kötü/Düşük Oktan + Bayat/Kirli/Sulu Yakıt)**. |
@@ -43,6 +43,9 @@
 ## Özellikler
 
 ### v1.0 Sistemleri (Gerçek Fizik & FMOD Ses Entegrasyonu)
+- **Motor & Debriyaj Korumaları (`TUNING`):**
+  - **`Indestructible Engine`:** Yüksek tork (`overTorqueDamage` / `maxTorqueRating`), aşırı devir (`overRevDamage` / `maxPhysicalAV`) ve aşırı ısınma kaynaklı motor patlamasını engeller; kapatıldığında fabrika limitlerini geri yükler.
+  - **`Indestructible Clutch`:** Manuel (`frictionClutch`), santrifüj (`centrifugalClutch`), çift kavramalı (`dctGearbox`) ve otomatik (`torqueConverter`) şanzımanlarda yüksek torkta debriyaj sıyırmasını ve yanmasını engeller (`lockTorque` / `converterTorque` + `calculateInertia()` yeniden hesaplaması ile gerçek fizik desteği).
 - **Advanced Rev Limiter (Kesici Sesi Değiştirme — `EGZOZ`):**
   - 7 gerçekçi 2000Hz devir kesici stili: `OEM Soft`, `OEM Fuel Cut`, `Fast Rally`, `Slow Chop`, `Gunshot & Flames`, `Hardcut Popcorn (Dizel)`, `Bee*R Dual-Stage Stutter`.
   - 8 gerçek BeamNG FMOD egzoz kesici ses bankası (`Auto`, `Motorsport I4`, `Inline-5 Rally`, `Inline-6 Sport`, `Flat-4 Boxer`, `Deep Crossplane V8`, `Race Gunshot Heavy`, `Hardcut Popcorn`).
@@ -78,7 +81,7 @@
 ## Geliştirme, Test ve Paketleme
 
 ```bash
-# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik ve entegrasyon testleri (128 test)
+# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik ve entegrasyon testleri (142 test)
 python tests/run_tests.py
 
 # Kuruluma hazır mod ZIP paketini oluşturma (dist/universal_ecu_tuner.zip)

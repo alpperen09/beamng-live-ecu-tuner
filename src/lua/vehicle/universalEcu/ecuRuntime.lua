@@ -458,7 +458,89 @@ local function applyThrottleAndAfterfire(device, baseline, cfg, fuelProfile)
   device.sustainedAfterFireCoef = sustAf
 end
 
--- Master Apply Function: applies full Stage/Custom + Race Fuel + Exhaust Valve + Advanced Rev Limiter
+-- Resolve live clutch device reference (survives vehicle resets cleanly)
+local function resolveClutchDevice(entry)
+  if powertrain and powertrain.getDevice and entry.name then
+    local live = powertrain.getDevice(entry.name)
+    if live then return live end
+  end
+  return entry.device
+end
+
+-- Real Indestructible Clutch physics: raises finite lockTorque / converterTorque & recalculates maxClutchAngle
+-- via calculateInertia(), and disables clutch thermal burn/slip while keeping full pedal modulation intact!
+local function applyClutchProtection(device, baseline, enabled)
+  if not baseline or type(baseline.clutches) ~= "table" or #baseline.clutches == 0 then
+    return
+  end
+  local peakTq = max(device.maxTorque or (baseline.stockDyno and baseline.stockDyno.maxTorqueNm) or 500, 500)
+  local ultraTorque = clampVal(max(peakTq * 8.0, 30000), 30000, 100000)
+  local envTempC = (obj and obj.getEnvTemperature) and (obj:getEnvTemperature() - 273.15) or 20
+
+  for _, entry in ipairs(baseline.clutches) do
+    local cDev = resolveClutchDevice(entry)
+    if cDev then
+      local t = entry.type
+      if t == "frictionClutch" or t == "centrifugalClutch" then
+        if enabled then
+          cDev.lockTorque = max(entry.lockTorque or 0, ultraTorque)
+          cDev.clutchThermalsEnabledCoef = 0
+          cDev.clutchPermanentlyDamaged = false
+          cDev.thermalEfficiency = 1
+          cDev.damageLockTorqueCoef = 1
+          cDev.wearLockTorqueCoef = 1
+          cDev.damageClutchFreePlayCoef = 1
+          cDev.wearClutchFreePlayCoef = 1
+          cDev.frictionLossPerUpdate = 0
+          cDev.clutchTemperature = envTempC
+          if damageTracker and damageTracker.setDamage and cDev.name then
+            damageTracker.setDamage("powertrain", cDev.name, false)
+          end
+        else
+          if entry.lockTorque ~= nil then
+            cDev.lockTorque = entry.lockTorque
+          end
+          cDev.clutchThermalsEnabledCoef = (entry.clutchThermalsEnabledCoef ~= nil) and entry.clutchThermalsEnabledCoef or 1
+        end
+        if cDev.calculateInertia then
+          cDev:calculateInertia()
+        end
+      elseif t == "dctGearbox" then
+        if enabled then
+          cDev.lockTorque = max(entry.lockTorque or 0, ultraTorque)
+          cDev.damageLockTorqueCoef = 1
+          cDev.wearLockTorqueCoef = 1
+        else
+          if entry.lockTorque ~= nil then
+            cDev.lockTorque = entry.lockTorque
+          end
+        end
+        if cDev.calculateInertia then
+          cDev:calculateInertia()
+        end
+      elseif t == "torqueConverter" then
+        if enabled then
+          cDev.lockupClutchTorque = max(entry.lockupClutchTorque or 0, ultraTorque)
+          cDev.converterTorque = max(entry.converterTorque or 0, ultraTorque)
+          cDev.damageLockupClutchTorqueCoef = 1
+          cDev.wearLockupClutchTorqueCoef = 1
+        else
+          if entry.lockupClutchTorque ~= nil then
+            cDev.lockupClutchTorque = entry.lockupClutchTorque
+          end
+          if entry.converterTorque ~= nil then
+            cDev.converterTorque = entry.converterTorque
+          end
+        end
+        if cDev.calculateInertia then
+          cDev:calculateInertia()
+        end
+      end
+    end
+  end
+end
+
+-- Master Apply Function: applies full Stage/Custom + Race Fuel + Exhaust Valve + Advanced Rev Limiter + Durability Shields
 function M.applyConfiguration(device, baseline, cfg, extras)
   if not device or not baseline or not cfg then
     return false
@@ -468,6 +550,9 @@ function M.applyConfiguration(device, baseline, cfg, extras)
   local valveCfg = extras.valveCfg or exhaustValve.defaultConfig()
   local revCfg = extras.revCfg
   local revState = extras.revState
+  local durabilityCfg = extras.durabilityCfg or {}
+  local indestructibleEngine = durabilityCfg.indestructibleEngine == true
+  local indestructibleClutch = durabilityCfg.indestructibleClutch == true
 
   -- 1) Update rev limiter & maxRPM FIRST (turbocharger.init & supercharger.init read device.maxRPM!)
   applyRevLimiter(device, baseline, cfg, revCfg, revState)
@@ -478,11 +563,22 @@ function M.applyConfiguration(device, baseline, cfg, extras)
   device.maxAvailableRPM = max(baseline.maxAvailableRPM, maxKey)
   device.idleTorque = device.torqueCurve[floor(device.idleRPM or baseline.idleRPM)] or 0
 
-  -- 3) Apply realistic mechanical torque rating stabilization margin + octane knock margin
-  if baseline.hasTorqueRating then
+  -- 3) Apply mechanical torque rating & over-rev protection (or Indestructible Engine shield)
+  if indestructibleEngine then
+    device.maxTorqueRating = -1
+    device.overTorqueDamage = 0
+    device.overRevDamage = 0
+    device.maxPhysicalAV = max((baseline.maxPhysicalRPM or 8000) * 3.0, (device.maxRPM or 8000) * 2.5, 25000) * RPM_TO_AV
+    if damageTracker and damageTracker.setDamage then
+      damageTracker.setDamage("engine", "overTorqueDanger", false)
+      damageTracker.setDamage("engine", "overRevDanger", false)
+    end
+  elseif baseline.hasTorqueRating then
     local baseMargin = (cfg.stageId == "stock") and 1.00 or clampVal(cfg.mechanicalMarginScale or 1.05, 0.95, 1.15)
     local fuelBonus = (fuelProfile and fuelProfile.mechMarginBonus) or 0
     device.maxTorqueRating = baseline.maxTorqueRating * clampVal(baseMargin + fuelBonus, 0.90, 1.25)
+  else
+    device.maxTorqueRating = baseline.maxTorqueRating or -1
   end
 
   -- 4) Re-initialize real turbocharger & supercharger
@@ -506,16 +602,76 @@ function M.applyConfiguration(device, baseline, cfg, extras)
     device:sendTorqueData(device.torqueData)
   end
 
-  -- 8) Sync automatic/DCT shift points cleanly
+  -- 8) Apply or restore Indestructible Clutch protection (after device.maxTorque is known!)
+  applyClutchProtection(device, baseline, indestructibleClutch)
+
+  -- 9) Sync automatic/DCT shift points cleanly
   syncTransmissionShiftPoints(baseline, device.maxRPM)
 
   return true
 end
 
 -- Runtime per-frame update (runs inside vehicle extension updateGFX, right after controller.updateGFX)
-function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, coldState, valveState, fuelProfile, dt)
+function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, coldState, valveState, fuelProfile, dt, durabilityCfg)
   if not device or not baseline or not cfg then
     return
+  end
+
+  -- 0) Continuous Indestructible Engine & Clutch runtime guards
+  if durabilityCfg and durabilityCfg.indestructibleEngine then
+    device.maxTorqueRating = -1
+    device.overTorqueDamage = 0
+    device.overRevDamage = 0
+    if damageTracker and damageTracker.setDamage then
+      damageTracker.setDamage("engine", "overTorqueDanger", false)
+      damageTracker.setDamage("engine", "overRevDanger", false)
+    end
+    local th = device.thermals
+    if th then
+      th.engineBlockOverheatDamage = 0
+      th.oilOverheatDamage = 0
+      th.cylinderWallOverheatDamage = 0
+      if th.coolantTemperature and th.coolantTemperature > 112 then
+        th.coolantTemperature = 112
+      end
+      if th.oilTemperature and th.oilTemperature > 138 then
+        th.oilTemperature = 138
+      end
+      local safeCyl = max((baseline.cylinderWallTempDamageThreshold or 145) - 8, 120)
+      if th.cylinderWallTemperature and th.cylinderWallTemperature > safeCyl then
+        th.cylinderWallTemperature = safeCyl
+      end
+      if baseline.hasTurbo and baseline.turbo and th.exhaustTemperature then
+        local turboCap = (baseline.turbo.damageThresholdTemp or 1000) - 30
+        local coolAndOil = (th.coolantTemperature or 90) + (th.oilTemperature or 100)
+        local maxSafeExh = max(turboCap - coolAndOil, 550)
+        if th.exhaustTemperature > maxSafeExh then
+          th.exhaustTemperature = maxSafeExh
+        end
+      end
+    end
+  end
+
+  if durabilityCfg and durabilityCfg.indestructibleClutch and type(baseline.clutches) == "table" then
+    for _, entry in ipairs(baseline.clutches) do
+      local cDev = resolveClutchDevice(entry)
+      if cDev then
+        if entry.type == "frictionClutch" or entry.type == "centrifugalClutch" then
+          cDev.clutchThermalsEnabledCoef = 0
+          cDev.clutchPermanentlyDamaged = false
+          cDev.thermalEfficiency = 1
+          cDev.damageLockTorqueCoef = 1
+          cDev.wearLockTorqueCoef = 1
+          cDev.frictionLossPerUpdate = 0
+        elseif entry.type == "dctGearbox" then
+          cDev.damageLockTorqueCoef = 1
+          cDev.wearLockTorqueCoef = 1
+        elseif entry.type == "torqueConverter" then
+          cDev.damageLockupClutchTorqueCoef = 1
+          cDev.wearLockupClutchTorqueCoef = 1
+        end
+      end
+    end
   end
 
   -- 1) Keep tachometers synced with tuned redline

@@ -416,7 +416,7 @@ function M.analyzeEngine(engineDevice, vRef)
     end
   end
 
-  -- Snapshot gearbox data for per-gear boost control
+  -- Snapshot gearbox & clutchlike devices (frictionClutch, dctGearbox, torqueConverter, centrifugalClutch)
   local gearbox = powertrain and powertrain.getDevice and powertrain.getDevice("gearbox") or nil
   local maxGearIndex = 6
   local gearboxType = "unknown"
@@ -427,6 +427,31 @@ function M.analyzeEngine(engineDevice, vRef)
     if type(gearbox.gearRatios) == "table" then
       for g, ratio in pairs(gearbox.gearRatios) do
         gearRatios[g] = ratio
+      end
+    end
+  end
+
+  local clutches = {}
+  local primaryClutchType = "none"
+  if powertrain and powertrain.getDevicesByCategory then
+    local clutchCandidates = powertrain.getDevicesByCategory("clutchlike") or {}
+    for _, cDev in ipairs(clutchCandidates) do
+      if cDev and (cDev.parent == engineDevice or cDev.parent == nil or engineDevice.name == "mainEngine") then
+        local t = tostring(cDev.type or "unknown")
+        if t == "frictionClutch" or t == "centrifugalClutch" or t == "dctGearbox" or t == "torqueConverter" then
+          clutches[#clutches + 1] = {
+            name = cDev.name,
+            type = t,
+            device = cDev,
+            lockTorque = cDev.lockTorque,
+            clutchThermalsEnabledCoef = cDev.clutchThermalsEnabledCoef,
+            lockupClutchTorque = cDev.lockupClutchTorque,
+            converterTorque = cDev.converterTorque
+          }
+          if primaryClutchType == "none" then
+            primaryClutchType = t
+          end
+        end
       end
     end
   end
@@ -549,10 +574,13 @@ function M.analyzeEngine(engineDevice, vRef)
     turbo = turboInfo,
     supercharger = scInfo,
 
-    -- Gearbox
+    -- Gearbox & Clutches
     gearboxType = gearboxType,
     maxGearIndex = maxGearIndex,
-    gearRatios = gearRatios
+    gearRatios = gearRatios,
+    clutches = clutches,
+    hasClutch = (#clutches > 0),
+    clutchType = primaryClutchType
   }
 
   return baseline
