@@ -22,7 +22,7 @@
 ## Arayüz Düzeni (10 Sekme — 5×2 Panel)
 
 - **Canlı Üst Göstergeler:** Anlık & maksimum **`GÜÇ (HP/kW)`**, **`TORK (Nm)`**, **`BASINÇ (PSI/BAR)`** ve büyük **`YAĞ SICAKLIĞI (°C)`** + küçük **`SU SICAKLIĞI (°)`** kartları.
-- **Kompakt Menü (`+` / `-`):** Sağ üstteki **`+`** tuşu üst gösterge şeridini gizleyerek alttaki menüye daha fazla alan açar; **`-`** tuşu göstergeleri geri getirir.
+- **Kompakt HUD (`-` / `+`):** Sağ üstteki **`-`** tuşu alttaki sekmeleri ve menü içeriğini kapatarak üstteki canlı göstergeleri kompakt HUD olarak bırakır; **`+`** tuşu alt menüyü tekrar açar.
 - **Tam Arayüz Gizleme (`Alt + E`):** Eklenti arayüzünü tamamen gizler ve tekrar basıldığında geri açar.
 - **Canlı Uygulama (Butonsuz):** `MAP`, `BOOST` ve `EGZOZ` sekmelerindeki tüm ayarlar kaydet/uygula butonuna gerek kalmadan anlık canlı güncellenir.
 - **Yerel BeamNG Oyun İçi Bildirimleri:** Her ayar değişikliği BeamNG'nin yerel ikonlu oyun içi bildirimiyle (TR/EN destekli) anlık onay verir.
@@ -73,7 +73,7 @@
 - **Entegre Anti-Lag System (ALS) & 2-Step Launch Menüsü (`ALS`):**
   - `universal_antilag_als.zip` kurulu olduğunda tüm canlı ALS boost göstergesi (hareketli hedef boost çizgisi), Turbo RPM, EGT, termal yük/soğuma barı, `STREET / SPORT / RALLY WRC` mod kontrolleri, `2-Step Launch Control` RPM kaydırıcısı ve `Rolling Anti-Lag [U]` göstergesi tek panelden yönetilir; ECU ve ALS birlikte sorunsuz çalışır.
 - **Kalıcı Araç Profilleri & Tercihler:**
-  - Tüm Stage, Custom harita, Kesici, Egzoz Valfi, Soğuk Çalıştırma, Yakıt ve Yıpranma durumları araç bazlı olarak `settings/universalEcuTuner/profiles.json` altında, arayüz tercihleri (`dil`, `birimler`, `+`/`-` gösterge görünürlüğü) `settings/universalEcuTuner/prefs.json` altında kalıcı saklanır.
+  - Tüm Stage, Custom harita, Kesici, Egzoz Valfi, Soğuk Çalıştırma, Yakıt ve Yıpranma durumları araç bazlı olarak `settings/universalEcuTuner/profiles.json` altında, arayüz tercihleri (`dil`, `birimler`, `-`/`+` kompakt menü durumu) `settings/universalEcuTuner/prefs.json` altında kalıcı saklanır.
 
 ## Geliştirme, Test ve Paketleme
 

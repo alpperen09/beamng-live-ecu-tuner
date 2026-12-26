@@ -18,7 +18,7 @@ local uiPrefs = {
   unitPressure = "psi",
   unitPower = "hp",
   unitTemp = "c",
-  gaugesHidden = false
+  compact = false
 }
 
 local uiHidden = false
@@ -60,7 +60,7 @@ local function loadFromDisk()
       if prefs.unitPressure == "psi" or prefs.unitPressure == "bar" then uiPrefs.unitPressure = prefs.unitPressure end
       if prefs.unitPower == "hp" or prefs.unitPower == "kw" then uiPrefs.unitPower = prefs.unitPower end
       if prefs.unitTemp == "c" or prefs.unitTemp == "f" then uiPrefs.unitTemp = prefs.unitTemp end
-      if type(prefs.gaugesHidden) == "boolean" then uiPrefs.gaugesHidden = prefs.gaugesHidden end
+      if type(prefs.compact) == "boolean" then uiPrefs.compact = prefs.compact end
     end
   end
 end
@@ -208,7 +208,7 @@ function M.setUiPrefs(newPrefs, notifyText, notifyIcon)
   if newPrefs.unitPressure == "psi" or newPrefs.unitPressure == "bar" then uiPrefs.unitPressure = newPrefs.unitPressure end
   if newPrefs.unitPower == "hp" or newPrefs.unitPower == "kw" then uiPrefs.unitPower = newPrefs.unitPower end
   if newPrefs.unitTemp == "c" or newPrefs.unitTemp == "f" then uiPrefs.unitTemp = newPrefs.unitTemp end
-  if type(newPrefs.gaugesHidden) == "boolean" then uiPrefs.gaugesHidden = newPrefs.gaugesHidden end
+  if type(newPrefs.compact) == "boolean" then uiPrefs.compact = newPrefs.compact end
   savePrefsToDisk()
   emitPrefsAndProfilesToUI()
   if be and be.getPlayerVehicle then

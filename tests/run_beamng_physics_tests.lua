@@ -1358,12 +1358,12 @@ do
   check(#sentMessages == countBeforeSilent and dev.maxRPM == 7400,
     "Mid-drag MAP update applies live physics (7400 RPM) without spamming toasts")
 
-  -- GE Manager UI Toggle Hotkey (Alt+E -> universalEcuManager.toggleUiVisibility) & Gauge Toggle Pref
+  -- GE Manager UI Toggle Hotkey (Alt+E -> universalEcuManager.toggleUiVisibility) & Compact Menu Pref
   package.loaded["universalEcuManager"] = nil
   local mgr = require("universalEcuManager")
-  mgr.setUiPrefs({ lang = "tr", unitPressure = "psi", unitPower = "hp", gaugesHidden = true }, "ECU: Üst göstergeler gizlendi", "powerGauge05")
-  check(triggeredEvents["UniversalEcuPrefs"] and triggeredEvents["UniversalEcuPrefs"].gaugesHidden == true and lastMsg().icon == "powerGauge05",
-    "Top-right + button hides gauges strip, persists pref & notifies")
+  mgr.setUiPrefs({ lang = "tr", unitPressure = "psi", unitPower = "hp", compact = true }, "ECU: Alt menü kapatıldı (kompakt HUD)", "cogs")
+  check(triggeredEvents["UniversalEcuPrefs"] and triggeredEvents["UniversalEcuPrefs"].compact == true and lastMsg().icon == "cogs",
+    "Top-right -/+ button collapses/expands lower menu tabs, persists compact pref & notifies")
 
   -- Toggle UI hidden (Alt+E press 1)
   local beforeHide = #sentMessages

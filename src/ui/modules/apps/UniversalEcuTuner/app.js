@@ -250,8 +250,8 @@ angular.module('beamng.apps')
       reason_oil: 'OIL OVERHEAT',
       reason_turbo: 'TURBO OVERHEAT',
       reason_cyl_wall: 'CYLINDER WALL HEAT',
-      hideGaugesHint: 'Hide gauges strip (+)',
-      showGaugesHint: 'Show gauges strip (-)',
+      hideGaugesHint: 'Collapse menu tabs (-)',
+      showGaugesHint: 'Expand menu tabs (+)',
       uiHotkeyLabel: 'Hide / Show ECU UI Hotkey',
       afterfireOff: 'OFF',
       afterfireMild: 'MILD',
@@ -506,8 +506,8 @@ angular.module('beamng.apps')
       reason_oil: 'YAĞ AŞIRI SICAK',
       reason_turbo: 'TURBO AŞIRI SICAK',
       reason_cyl_wall: 'SİLİNDİR ISI LİMİTİ',
-      hideGaugesHint: 'Üst göstergeleri gizle (+)',
-      showGaugesHint: 'Üst göstergeleri göster (-)',
+      hideGaugesHint: 'Alt menüyü kapat (-)',
+      showGaugesHint: 'Alt menüyü aç (+)',
       uiHotkeyLabel: 'Arayüzü Gizle / Göster Kısayolu',
       afterfireOff: 'KAPALI',
       afterfireMild: 'HAFİF',
@@ -542,7 +542,7 @@ angular.module('beamng.apps')
     replace: true,
     scope: true,
     template: `
-<div class="uecu-root" ng-class="{'uecu-hidden': ui.hidden}" ng-mousedown="$event.stopPropagation()">
+<div class="uecu-root" ng-class="{'uecu-compact': ui.compact, 'uecu-hidden': ui.hidden}" ng-mousedown="$event.stopPropagation()">
   <style>
     .uecu-root {
       width: 100%;
@@ -561,6 +561,7 @@ angular.module('beamng.apps')
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
       user-select: none;
     }
+    .uecu-root.uecu-compact { height: auto; }
     .uecu-root.uecu-hidden {
       display: none !important;
       pointer-events: none !important;
@@ -1085,8 +1086,8 @@ angular.module('beamng.apps')
       <button class="uecu-pill-btn" ng-click="toggleUnits()">{{ prefs.unitPressure | uppercase }}/{{ prefs.unitPower | uppercase }}</button>
       <button class="uecu-pill-btn" ng-click="toggleLang()">{{ prefs.lang | uppercase }}</button>
       <button class="uecu-pill-btn"
-              ng-click="toggleGaugesStrip()"
-              title="{{ ui.gaugesHidden ? tr('showGaugesHint') : tr('hideGaugesHint') }}">{{ ui.gaugesHidden ? '-' : '+' }}</button>
+              ng-click="toggleCompactMenu()"
+              title="{{ ui.compact ? tr('showGaugesHint') : tr('hideGaugesHint') }}">{{ ui.compact ? '+' : '-' }}</button>
     </div>
   </div>
 
@@ -1118,8 +1119,8 @@ angular.module('beamng.apps')
     <span>{{ tel.activeFaults.length > 1 ? ('+' + (tel.activeFaults.length - 1)) : (tel.healthPercent | number:0) + '%' }}</span>
   </div>
 
-  <!-- LIVE TELEMETRY STRIP (+ hides, - restores) -->
-  <div class="uecu-gauges" ng-if="ecu.supported && !ui.gaugesHidden">
+  <!-- LIVE TELEMETRY STRIP (always stays visible in compact mode) -->
+  <div class="uecu-gauges" ng-if="ecu.supported">
     <div class="uecu-gauge-card">
       <div class="uecu-g-label"><span>{{ tr('power') }}</span><span>{{ formatPower(ecu.comparison.current.maxPowerHP) }} {{ prefs.unitPower === 'kw' ? 'kW' : 'HP' }}</span></div>
       <div class="uecu-g-val">{{ formatPower(tel.hp) }}<span class="uecu-g-unit">{{ prefs.unitPower === 'kw' ? 'kW' : 'HP' }}</span></div>
@@ -1157,14 +1158,14 @@ angular.module('beamng.apps')
   </div>
 
   <!-- UNSUPPORTED VEHICLE STATE -->
-  <div class="uecu-empty" ng-if="!ecu.supported">
+  <div class="uecu-empty" ng-if="!ecu.supported && !ui.compact">
     <strong>{{ tr('noIceTitle') }}</strong>
     <div>{{ tr('noIceDesc') }}</div>
     <button class="uecu-pill-btn" ng-click="refreshVehicle()">RE-SCAN POWERTRAIN</button>
   </div>
 
-  <!-- 10 NAVIGATION TABS (SYSTEM FIRST ... DYNO LAST) -->
-  <div class="uecu-tabs" ng-if="ecu.supported">
+  <!-- 10 NAVIGATION TABS (SYSTEM FIRST ... DYNO LAST; toggled by +/-) -->
+  <div class="uecu-tabs" ng-if="ecu.supported && !ui.compact">
     <div class="uecu-tab" ng-class="{active: ui.tab === 'system'}" ng-click="setTab('system')">{{ tr('tabSystem') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'stages'}" ng-click="setTab('stages')">{{ tr('tabStages') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'custom'}" ng-click="setTab('custom')">{{ tr('tabCustom') }}</div>
@@ -1177,8 +1178,8 @@ angular.module('beamng.apps')
     <div class="uecu-tab" ng-class="{active: ui.tab === 'dyno'}" ng-click="setTab('dyno')">{{ tr('tabDyno') }}</div>
   </div>
 
-  <!-- BODY CONTENT -->
-  <div class="uecu-body" ng-if="ecu.supported">
+  <!-- BODY CONTENT (toggled by +/-) -->
+  <div class="uecu-body" ng-if="ecu.supported && !ui.compact">
 
     <!-- ==================== TAB 1: STAGES ==================== -->
     <div ng-if="ui.tab === 'stages'" style="display:flex; flex-direction:column; gap:8px;">
@@ -2094,7 +2095,7 @@ angular.module('beamng.apps')
     link: function (scope, element) {
       scope.ui = {
         tab: 'stages',
-        gaugesHidden: false,
+        compact: false,
         hidden: false,
         selectedEngine: 'mainEngine'
       };
@@ -2104,7 +2105,7 @@ angular.module('beamng.apps')
         unitPressure: 'psi',
         unitPower: 'hp',
         unitTemp: 'c',
-        gaugesHidden: false
+        compact: false
       };
 
       scope.revStyles = ['oem_soft', 'oem_fuel', 'fast_rally', 'slow_chop', 'gunshot_flames', 'popcorn_diesel', 'bee_r_stutter'];
@@ -3035,13 +3036,14 @@ angular.module('beamng.apps')
         runGeLua(`if extensions.universalEcuManager then extensions.universalEcuManager.deleteProfile(${JSON.stringify(key)}) end`);
       };
 
-      scope.toggleGaugesStrip = function () {
-        scope.ui.gaugesHidden = !scope.ui.gaugesHidden;
-        scope.prefs.gaugesHidden = scope.ui.gaugesHidden;
-        const msg = scope.ui.gaugesHidden
-          ? (scope.prefs.lang === 'tr' ? 'ECU: Üst göstergeler gizlendi' : 'ECU: Top gauges hidden')
-          : (scope.prefs.lang === 'tr' ? 'ECU: Üst göstergeler gösterildi' : 'ECU: Top gauges restored');
-        runGeLua(`if extensions.universalEcuManager then extensions.universalEcuManager.setUiPrefs(${jsToLua(scope.prefs)}, ${JSON.stringify(msg)}, "powerGauge05") end`);
+      scope.toggleCompactMenu = function () {
+        scope.ui.compact = !scope.ui.compact;
+        scope.prefs.compact = scope.ui.compact;
+        const msg = scope.ui.compact
+          ? (scope.prefs.lang === 'tr' ? 'ECU: Alt menü kapatıldı (kompakt HUD)' : 'ECU: Menu collapsed (compact HUD)')
+          : (scope.prefs.lang === 'tr' ? 'ECU: Alt menü açıldı' : 'ECU: Menu expanded');
+        runGeLua(`if extensions.universalEcuManager then extensions.universalEcuManager.setUiPrefs(${jsToLua(scope.prefs)}, ${JSON.stringify(msg)}, "cogs") end`);
+        if (!scope.ui.compact && scope.ui.tab === 'dyno') $timeout(drawStaticDyno, 40);
       };
 
       scope.toggleLang = function () {
@@ -3104,10 +3106,10 @@ angular.module('beamng.apps')
         scope.$evalAsync(function () {
           if (data && typeof data === 'object') {
             Object.assign(scope.prefs, data);
-            if (typeof data.gaugesHidden === 'boolean') {
-              scope.ui.gaugesHidden = data.gaugesHidden;
+            if (typeof data.compact === 'boolean') {
+              scope.ui.compact = data.compact;
             }
-            if (scope.ui.tab === 'dyno') $timeout(drawStaticDyno, 25);
+            if (!scope.ui.compact && scope.ui.tab === 'dyno') $timeout(drawStaticDyno, 25);
           }
         });
       });
