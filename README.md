@@ -2,17 +2,20 @@
 
 ![BeamNG Live ECU Tuner](https://img.shields.io/badge/BEAMNG_LIVE_ECU_TUNER-E53935?style=for-the-badge&logo=speedtest&logoColor=white)
 ![Platform](https://img.shields.io/badge/BEAMNG.DRIVE-v0.40%2B-0078D7?style=for-the-badge&logo=steam&logoColor=white)
-![Tests](https://img.shields.io/badge/LUAJIT_TESTS-144_PASSED-2EA043?style=for-the-badge&logo=lua&logoColor=white)
-![Version](https://img.shields.io/badge/VERSION-v1.1.0-F97316?style=for-the-badge&logo=github&logoColor=white)
+![License](https://img.shields.io/badge/LICENSE-MIT-2EA043?style=for-the-badge&logo=github&logoColor=white)
+![Tests](https://img.shields.io/badge/TESTS-144_PASSED-0EA5E9?style=for-the-badge&logo=lua&logoColor=white)
+![Version](https://img.shields.io/badge/VERSION-v1.1.0-F97316?style=for-the-badge&logo=rocket&logoColor=white)
 
 <h3>BeamNG.drive v0.40+ için Evrensel, Otomatik Kalibreli Canlı ECU Tuning Sistemi</h3>
 
 <p>
   <a href="#-özellikler">Özellikler</a> •
   <a href="#-arayüz-galerisi">Arayüz</a> •
+  <a href="#-uyumluluk-ve-kalibrasyon">Uyumluluk</a> •
   <a href="#-kurulum">Kurulum</a> •
   <a href="#-kısayollar">Kısayollar</a> •
-  <a href="#-mimari-ve-testler">Mimari &amp; Testler</a> •
+  <a href="#-sık-sorulan-sorular-faq">FAQ</a> •
+  <a href="#-yol-haritası-roadmap">Yol Haritası</a> •
   <a href="https://github.com/alpperen09/beamng-live-ecu-tuner/releases/latest">İndir</a>
 </p>
 
@@ -32,13 +35,13 @@
 
 **BeamNG Live ECU Tuner (`v1.1.0`)**, BeamNG.drive'ın gerçek powertrain, termal ve FMOD ses motorunu doğrudan canlı olarak kalibre eden **evrensel** bir ECU tuning modudur. Orijinal oyun dosyalarına dokunmadan; stok ve modlu **atmosferik (NA)**, **turbo benzinli**, **turbo dizel**, **atmosferik dizel**, **süperşarjlı** *(Roots / Screw / Centrifugal)* ve **çift beslemeli (Twincharged)** tüm içten yanmalı araçlarda otomatik çalışır.
 
-Her araca körü körüne aynı güç çarpanını uygulamaz — aracın motor tipini, fabrika güç/tork eğrisini, turbo harita kapasitesini, mekanik tork limitini, fiziksel devir sınırını ve blok malzemesini analiz ederek **araca özel Stage 1 / Stage 2 / Stage 3 kalibrasyonu** üretir.
+Her araca sabit bir güç çarpanı uygulamaz — aracın motor tipini, fabrika güç/tork eğrisini, turbo harita kapasitesini, mekanik tork limitini, fiziksel devir sınırını ve blok malzemesini analiz ederek **araca özel Stage 1 / Stage 2 / Stage 3 kalibrasyonu** üretir.
 
 ---
 
 ## 🖼️ Arayüz Galerisi
 
-10 sekmeli (5×2), TR/EN ve PSI/BAR + HP/kW destekli, canlı güncellenen ve `Alt + E` ile tek tuşla gizlenebilen oyun içi kontrol paneli:
+10 sekmeli (5×2), TR/EN ve PSI/BAR + HP/kW destekli, canlı güncellenen, `-`/`+` kompakt HUD modlu ve `Alt + E` ile tek tuşla gizlenebilen oyun içi kontrol paneli:
 
 <table>
   <tr>
@@ -75,6 +78,17 @@ Her araca körü körüne aynı güç çarpanını uygulamaz — aracın motor t
 
 ---
 
+## 🎬 Oyun İçi Demo & Ses Klipleri
+
+> [!NOTE]
+> Oyun içi kısa video/GIF demoları *(aşağıdaki sahneler için)* yakında bu bölüme eklenecektir:
+> - **🔊 Devir Kesici & `LIMITER DELETE` Karşılaştırması:** `Gunshot`, `Bee*R Çift`, `Popcorn (Dizel)` ve kesicisiz serbest devir sesi.
+> - **🎺 Egzoz Valfi Geçişleri:** `Kapalı` → `Spor` → `Düz Boru` canlı FMOD ton farkı.
+> - **❄️ Gerçekçi Soğuk Çalıştırma (`-10°C`):** Uzayan marş, yüksek rölanti Startup Flare, katalizör ısıtma sesi ve egzoz buharı.
+> - **💨 Motor Yıpranma & Yağ Yakma:** Aşınmış segmanlarda mavi egzoz dumanı ve yağsız yatak vuruntusu.
+
+---
+
 ## ✨ Özellikler
 
 ### 10 Sekmeli Canlı Arayüz (5×2 Düzen)
@@ -85,7 +99,7 @@ Her araca körü körüne aynı güç çarpanını uygulamaz — aracın motor t
 | **2** | **`EGZOZ`** | Canlı **Gelişmiş Devir Kesici** (8 stil + 8 FMOD ses bankası + **`LIMITER DELETE`**) • Canlı **Aftermarket Egzoz Valfi Kontrolcüsü** (6 mod + 4 EQ tonu). |
 | **3** | **`YAKIT`** | Tüm yakıtlar renk kodlu tek sekmede: **Mavi (Performans/Yarış)**, **Yeşil (Normal/Standart + Temiz)** ve **Kırmızı (Düşük Oktan/Setan + Bayat/Kirli/Sulu Yakıt)**. |
 | **4** | **`MAP`** | Kaydet/uygula butonu olmadan canlı güncellenen Alt/Orta/Üst devir tork, genel güç çarpanı, turbo basınç/spool, SC kasnak/bypass, devir kesici, gaz tepkisi, AFR ve egzoz patlatma haritası. |
-| **5** | **`ANTI-LAG`** | `universal_antilag_als.zip` ile tam entegrasyon — canlı hedef boost çubuğu, Turbo RPM, EGT, `STREET / SPORT / RALLY WRC`, `2-Step Launch` ve `Rolling Anti-Lag [U]`. |
+| **5** | **`ANTI-LAG`** | [`beamng-als`](https://github.com/alpperen09/beamng-als) ile tam entegrasyon — canlı hedef boost çubuğu, Turbo RPM, EGT, `STREET / SPORT / RALLY WRC`, `2-Step Launch` ve `Rolling Anti-Lag [U]`. |
 | **6** | **`SİSTEM`** | Kalıcı araç profilleri (`profiles.json`) yönetimi ve `Alt + E` gizleme kısayolu. |
 | **7** | **`COLD START`** | **Gerçekçi Soğuk Çalıştırma** ayarları, ortam iklimi (`Auto / 16°C / 4°C / -10°C`), marşla soğuk başlatma ve canlı soğuk motor telemetrisi. |
 | **8** | **`YIPRANMA`** | Segman/kompresyon, krank/biyel yatakları, buji/enjektör, turbo keçe yıpranması • Canlı yağ seviyesi/kalitesi (`5W-30 / 5W-40 / 10W-60`), mavi dumanlı yağ yakma, hedefli bakım ve arıza test senaryoları. |
@@ -116,18 +130,63 @@ Her araca körü körüne aynı güç çarpanını uygulamaz — aracın motor t
 
 ---
 
+## 🚗 Uyumluluk ve Kalibrasyon
+
+### Motor & Şanzıman Uyumluluk Matrisi
+
+| Motor / Aktarma Tipi | Stage 1–3 & MAP | Boost By Gear | Yakıt / WMI | Kesici & Valfler | Indestructible Koruma |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Atmosferik Benzin (NA)** | ✅ | ➖ *(Yük % gösterir)* | ✅ *(87–118 RON / E85)* | ✅ *(Alev + 8 stil)* | ✅ *(Motor + Debriyaj)* |
+| **Turbo Benzin** | ✅ | ✅ *(Wastegate)* | ✅ *(87–118 RON / E85)* | ✅ *(Alev + 8 stil)* | ✅ *(Motor + Debriyaj)* |
+| **Turbo Dizel** | ✅ | ✅ *(Wastegate)* | ✅ *(38–65 CN + WMI)* | ✅ *(Popcorn Siyah Duman)* | ✅ *(Motor + Debriyaj)* |
+| **Atmosferik Dizel** | ✅ | ➖ | ✅ *(38–65 CN + WMI)* | ✅ *(Popcorn Siyah Duman)* | ✅ *(Motor + Debriyaj)* |
+| **Süperşarjlı (Roots/Screw/Centr.)** | ✅ | ✅ *(Bypass)* | ✅ *(87–118 RON / E85)* | ✅ *(Alev + 8 stil)* | ✅ *(Motor + Debriyaj)* |
+| **Çift Beslemeli (Twincharged)** | ✅ | ✅ *(Turbo + SC)* | ✅ *(87–118 RON / E85)* | ✅ *(Alev + 8 stil)* | ✅ *(Motor + Debriyaj)* |
+| **Manuel / DCT / Otomatik / Santrifüj** | ✅ | ✅ | ✅ | ✅ | ✅ *(`frictionClutch`, `dctGearbox`, `torqueConverter`, `centrifugalClutch`)* |
+| **Elektrikli Araçlar (EV)** | ➖ *(Otomatik pasif, hata vermez)* | ➖ | ➖ | ➖ | ➖ |
+
+### 📊 Gerçek Araç Kalibrasyon Örnekleri (Stock → Stage 3)
+
+Aşağıdaki değerler BeamNG.drive v0.40'ın gerçek `combustionEngine.lua` ve `turbocharger.lua` / `supercharger.lua` fiziğinde yapılan otomatik test çıktılarıdır — her araç kendi mekanik boşluğuna göre farklı ölçeklenir:
+
+| Test Aracı / Motor Mimarisi | Fabrika (Stock) | Stage 1 | Stage 2 | Stage 3 | Stage 3 Devir Limiti |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Vivace 2.5T** *(Turbo Benzin — Geniş Boşluk)* | `278.1 HP` / `349.1 Nm` @ `7000 RPM` | **+14.2%** | **+29.4%** | **+46.6%** | `7750 RPM` *(+750)* |
+| **Twincharged Mod** *(Çift Beslemeli)* | `267.3 HP` / `373.4 Nm` @ `7500 RPM` | **+14.9%** | **+30.2%** | **+47.6%** | `8250 RPM` *(+750)* |
+| **Vivace 2.0D** *(Turbo Dizel)* | `178.5 HP` / `353.3 Nm` @ `4800 RPM` | **+9.2%** | **+20.4%** | **+32.5%** | `5200 RPM` *(+400)* |
+| **Race Turbo 915 HP** *(Zorlanmış Yarış Motoru)* | `914.8 HP` / `938.2 Nm` @ `8500 RPM` | **+7.5%** | **+17.3%** | **+27.5%** | `8850 RPM` *(+350)* |
+| **Barstow V8 SC** *(Süperşarjlı)* | `308.5 HP` / `484.1 Nm` @ `5250 RPM` | **+8.2%** | **+15.3%** | **+22.9%** | `5850 RPM` *(+600)* |
+| **Covet 1.5 NA** *(Atmosferik Benzin)* | `99.9 HP` / `120.7 Nm` @ `7000 RPM` | **+7.4%** | **+14.4%** | **+21.9%** | `7650 RPM` *(+650)* |
+
+---
+
+## 🧩 Kardeş Mod & Uyumluluk
+
+### Universal Anti-Lag System (`beamng-als`) Entegrasyonu
+
+Bu mod, kardeş proje [**Universal Anti-Lag System (`beamng-als`)**](https://github.com/alpperen09/beamng-als) ile birebir uyumlu çalışacak şekilde tasarlanmıştır. `universal_antilag_als.zip` kurulu ve aktif olduğunda tüm ALS kontrolleri otomatik olarak **`ANTI-LAG`** sekmesinde açılır (ECU'nun wastegate ve kesici yönetimi ALS kısmi-gaz boost ve BOV kilidiyle çakışmaz):
+
+| ALS Kısayolu | İşlev |
+| :--- | :--- |
+| **`Y`** | Anti-Lag Aç / Kapa (Toggle ON/OFF) |
+| **`Shift + Y`** | Mod Değiştir (`STREET → SPORT → RALLY WRC`) |
+| **`U`** *(basılı tut + gaz > %20)* | Hareketliyken **Rolling Anti-Lag** / Dururken gaza orantılı **Anlık 2-Step Spool** |
+| **`Shift + U`** | 2-Step Launch Control Aç / Kapa *(atmosferik araçlarda da çalışır)* |
+| **`Alt + K`** / **`Alt + J`** | 2-Step Kalkış Devrini `+250` / `-250 RPM` ayarla |
+
+- **Modlu Araç & Motor Paketleri:** Orijinal oyun dosyalarını değiştirmez (`lua/vehicle/extensions/auto/` üzerinden dinamik bağlanır); standart `combustionEngine` kullanan tüm modlu araç ve motor paketleriyle uyumludur.
+
+---
+
 ## 📦 Kurulum
 
 1. [**Releases**](https://github.com/alpperen09/beamng-live-ecu-tuner/releases/latest) sayfasından `universal_ecu_tuner.zip` dosyasını indirin *(veya kaynak koddan `python scripts/build_mod_zip.py` ile paketleyin)*.
-2. İndirdiğiniz ZIP dosyasını **çıkarmadan** BeamNG.drive mod klasörüne kopyalayın:
+2. İndirdiğiniz ZIP dosyasını **çıkarmadan** BeamNG.drive kullanıcı mod klasörüne kopyalayın:
    ```text
    %LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods\universal_ecu_tuner.zip
    ```
 3. Oyunu açın ve **Repository → Mods Manager** menüsünden modun **Aktif** olduğunu doğrulayın.
 4. Oyun içi paneli eklemek için: **ESC → UI Apps → Edit Apps → Add App → Universal ECU Tuner**.
-
-> [!TIP]
-> **Anti-Lag (`ANTI-LAG` sekmesi):** İsteğe bağlı `universal_antilag_als.zip` modu kuruluysa, tüm Street/Sport/Rally Anti-Lag, 2-Step Launch ve Rolling ALS kontrolleri otomatik olarak `ANTI-LAG` sekmesinde aktif olur.
 
 ---
 
@@ -142,7 +201,91 @@ Her araca körü körüne aynı güç çarpanını uygulamaz — aracın motor t
 
 ---
 
-## 🏗️ Mimari ve Testler
+## ❓ Sık Sorulan Sorular (FAQ)
+
+<details>
+<summary><strong>UI App listede görünmüyor veya güncelleme sonrası eski arayüz geliyor?</strong></summary>
+
+1. **Repository → Mods Manager** bölümünde `universal_ecu_tuner` modunun aktif olduğundan ve eski/çift kopya ZIP bulunmadığından emin olun.
+2. Oyun içindeyken **`F5`** tuşuna basarak UI önbelleğini yenileyin veya oyunu yeniden başlatın.
+</details>
+
+<details>
+<summary><strong><code>Alt + E</code> çalışmıyor veya başka bir tuşa atamak istiyorum?</strong></summary>
+
+- **Options → Controls → Vehicle** bölümünde `Universal ECU: Show / Hide UI Panel` aksiyonunu bulup istediğiniz herhangi bir tuşa/kombinasyona yeniden atayabilirsiniz.
+- Modu oyun içinden yeni aktif ettiyseniz binding önbelleği otomatik yenilenir; yine de tepki vermezse `Ctrl + L` veya oyunu yeniden başlatmak yeterlidir.
+</details>
+
+<details>
+<summary><strong><code>ANTI-LAG</code> sekmesinde "Mod Algılanmadı" yazıyor?</strong></summary>
+
+- `ANTI-LAG` sekmesi isteğe bağlı kardeş mod olan [**beamng-als**](https://github.com/alpperen09/beamng-als) (`universal_antilag_als.zip`) kurulu ve Mods Manager'da aktif olduğunda çalışır. Kurduğunuzda sekmedeki **`ALS MODUNU KONTROL ET`** butonuna basmanız yeterlidir.
+</details>
+
+<details>
+<summary><strong>Kayıtlı araç profillerim ve tercihlerim nerede tutuluyor? Nasıl yedeklerim/sıfırlarım?</strong></summary>
+
+- Tüm kayıtlı araç profilleri `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\settings\universalEcuTuner\profiles.json`, UI tercihleri (`dil`, `birimler`, kompakt HUD) ise `prefs.json` dosyasında tutulur.
+- Tek bir aracı fabrika ayarlarına döndürmek için `TUNING` sekmesindeki **`Fabrika Sıfırla`** butonunu veya `SİSTEM` sekmesindeki profil silme (`×`) butonunu kullanabilirsiniz.
+</details>
+
+<details>
+<summary><strong>Yüksek güçte motor patlıyor veya debriyaj sıyırıyor, ne yapmalıyım?</strong></summary>
+
+- **`TUNING`** sekmesindeki **`MOTOR & DEBRİYAJ KORUMASI`** panelinden **`Indestructible Engine`** ve **`Indestructible Clutch`** anahtarlarını **`ON`** yapmanız yeterlidir. Hem yüksek tork/devir patlamasını hem de manuel/DCT/otomatik debriyaj sıyırmasını anında engeller.
+</details>
+
+---
+
+## 🗺️ Yol Haritası (Roadmap)
+
+Gelecek sürümler (`v1.2+`) için planlanan özellikler:
+
+- [ ] **Stage 1 / 2 / 3'e Göre Otomatik Yakıt Değişimi:** Seçilen Stage'e göre uygun performans/yarış yakıtını otomatik eşleme *(isteğe bağlı aç/kapa)*.
+- [ ] **`Ctrl + Q` Vanilla Sürüş Modlarına Göre Stage Atama:** BeamNG'nin yerleşik sürüş modlarına *(Comfort / Sport / Race / ESC Off vb.)* özel Stock / Stage 1–2–3 eşleştirme ayarı.
+- [ ] **TCU / Şanzıman Tuning Modülü:** Otomatik ve DCT şanzımanlarda vites geçiş hızı, agresif/ekonomik geçiş devirleri (`shiftPoints`), tork konvertörü kilitlenme devri ve vites düşürürken ara gaz (`rev-match blip`).
+- [ ] **NOS / Nitrous Oxide Kontrolcüsü:** Gerçek `nitrousOxideInjection` üzerinden canlı shot gücü (`50–300 HP`), aktivasyon devri, minimum gaz `%` eşiği ve 1. vites kilidi.
+- [ ] **Çoklu Özel Harita Slotları (`Map 1 / Map 2 / Map 3`):** Araç başına birden fazla özel harita *(Günlük / Pist / Drag)* kaydetme ve sürüşte tek tuşla geçiş.
+- [ ] **Profil Paylaşımı (Import / Export):** Hazırlanan ECU haritası, kesici ve egzoz ayarlarını JSON/kod olarak dışa aktarıp paylaşma.
+- [ ] **Canlı Veri Kaydedici (ECU Datalogger):** Sürüş sırasında RPM, Boost, AFR, EGT, Yağ Sıcaklığı ve Vuruntu verilerini zaman çizelgesinde kaydetme/inceleme.
+- [ ] **Atmosferik & Süperşarjlılar İçin Vites Bazlı Tork Limiti (ECU Traction):** Her motor tipinde 1.–2. viteste patinajı kesen tork sınırlaması.
+- [ ] **Eco & Vale Modu:** Yakıt tasarrufu için düşük boost + yumuşak gaz (**Eco**) veya devir/hız/güç kısıtlı koruma (**Vale**) modu.
+- [ ] **Soğuk Motorda Akıllı Pop/Bang & Kesici Koruması:** Yağ `< 70°C` iken egzoz patlatmalarını ve agresif kesiciyi otomatik kısan gerçekçi ECU mantığı.
+- [ ] **Özelleştirilebilir Mini HUD & Tema Ayarı:** Şeffaflık, vurgu rengi ve kompakt modda gösterilecek telemetri kartlarını seçme.
+- [ ] **BeamMP Çoklu Oyuncu Senkronizasyonu:** Kesici patlamaları, egzoz valfi ve yağ yakma efektlerinin çoklu oyuncu sunucularında kararlı senkronizasyonu.
+
+---
+
+## 📜 Sürüm Geçmişi (Changelog)
+
+<details open>
+<summary><strong>v1.1.0</strong> — Kararlı Sürüm (Güncel)</summary>
+
+- `TUNING` sekmesine gerçek BeamNG fizikli **`Indestructible Engine`** ve **`Indestructible Clutch`** *(Manuel/DCT/Otomatik/Santrifüj)* korumaları eklendi.
+- `EGZOZ` sekmesindeki kesici listesine 8. seçenek olarak gerçek **`LIMITER DELETE`** eklendi.
+- 10 sekmeli (5×2) yeni menü düzeni (`TUNING / EGZOZ / YAKIT / MAP / ANTI-LAG` • `SİSTEM / COLD START / YIPRANMA / BOOST BY GEAR / DYNO`), Termal Koruma `TUNING` altına taşındı.
+- `MAP`, `BOOST BY GEAR` ve `EGZOZ` sekmelerindeki uygula/kaydet butonları kaldırılıp tamamen canlı güncellemeye geçildi.
+- Tüm yakıtlar renk kodlu (Mavi / Yeşil / Kırmızı) tek `YAKIT` sekmesinde toplandı.
+- Her ayar için yerel BeamNG ikonlu toast bildirimi, büyük Yağ Sıcaklığı / küçük Su Sıcaklığı göstergesi, maks. `HP`/`Nm`/`PSI` birimleri, `-`/`+` kompakt HUD ve **`Alt + E`** tam UI gizleme kısayolu eklendi.
+- `144 / 144` gerçek BeamNG.drive v0.40 LuaJIT motor fiziği testi doğrulandı.
+</details>
+
+<details>
+<summary><strong>v1.0.0</strong> — Büyük Özellik Güncellemesi</summary>
+
+- Gelişmiş Devir Kesici (7 stil, 8 FMOD ses bankası), Gerçekçi Soğuk Çalıştırma, Aftermarket Egzoz Valfi Kontrolcüsü, Yarış Yakıtı Seçici, Motor Yıpranma & Yağ Yakma menüsü ve entegre Anti-Lag (`ALS`) sekmesi eklendi.
+</details>
+
+<details>
+<summary><strong>v0.0-beta</strong> — İlk Beta Yayın</summary>
+
+- Otomatik araç bazlı Stage 1–3 kalibrasyonu, Custom harita, vites bazlı boost, canlı Dyno karşılaştırması, termal koruma ve kalıcı araç profilleri ile ilk sürüm.
+</details>
+
+---
+
+## 🏗️ Mimari, Testler & Katkı
 
 ```text
 src/
@@ -180,6 +323,14 @@ python tests/run_tests.py
 # Kuruluma hazır mod ZIP paketini oluşturma (dist/universal_ecu_tuner.zip)
 python scripts/build_mod_zip.py
 ```
+
+### Katkı & Hata Bildirimi
+
+Hata bildirimi veya özellik önerisi için [**Issues**](https://github.com/alpperen09/beamng-live-ecu-tuner/issues) açabilirsiniz. Hata bildirimlerinde kullandığınız araç/mod adını ve mümkünse `beamng.log` dosyasındaki ilgili satırları paylaşmanız çözümü hızlandırır.
+
+### 📄 Lisans
+
+Bu proje [MIT Lisansı](./LICENSE) altında lisanslanmıştır.
 
 ---
 
