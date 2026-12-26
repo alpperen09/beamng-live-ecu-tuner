@@ -24,20 +24,20 @@
 - **Canlı Üst Göstergeler:** Anlık & maksimum **`GÜÇ (HP/kW)`**, **`TORK (Nm)`**, **`BASINÇ (PSI/BAR)`** ve büyük **`YAĞ SICAKLIĞI (°C)`** + küçük **`SU SICAKLIĞI (°)`** kartları.
 - **Kompakt HUD (`-` / `+`):** Sağ üstteki **`-`** tuşu alttaki sekmeleri ve menü içeriğini kapatarak üstteki canlı göstergeleri kompakt HUD olarak bırakır; **`+`** tuşu alt menüyü tekrar açar.
 - **Tam Arayüz Gizleme (`Alt + E`):** Eklenti arayüzünü tamamen gizler ve tekrar basıldığında geri açar.
-- **Canlı Uygulama (Butonsuz):** `MAP`, `BOOST` ve `EGZOZ` sekmelerindeki tüm ayarlar kaydet/uygula butonuna gerek kalmadan anlık canlı güncellenir.
+- **Canlı Uygulama (Butonsuz):** `MAP`, `BOOST BY GEAR` ve `EGZOZ` sekmelerindeki tüm ayarlar kaydet/uygula butonuna gerek kalmadan anlık canlı güncellenir.
 - **Yerel BeamNG Oyun İçi Bildirimleri:** Her ayar değişikliği BeamNG'nin yerel ikonlu oyun içi bildirimiyle (TR/EN destekli) anlık onay verir.
 
 | Sıra | Sekme | İçerik |
 | :-: | :--- | :--- |
-| **1** | **`SİSTEM`** | Termal koruma (`Sıkı / Dengeli / Kapalı`), 6 canlı sıcaklık/ısı sensörü, kayıtlı araç profilleri ve `Alt + E` kısayol bilgisi. |
-| **2** | **`TUNING`** | `STOCK`, `STAGE 1`, `STAGE 2`, `STAGE 3`, `CUSTOM` seçimleri, **`Indestructible Engine`** & **`Indestructible Clutch`** korumaları, güç/tork/basınç/kesici fark özetleri, otomatik kalibrasyon profili ve profil kaydet/sıfırla. |
-| **3** | **`MAP`** | Canlı özel harita kaydırıcıları (Alt/Orta/Üst devir tork, genel güç çarpanı, turbo basınç & spool, SC kasnak & bypass, devir kesici, gaz tepkisi, AFR zenginleştirme, egzoz patlatma/burble). |
-| **4** | **`BOOST`** | Canlı vites bazlı boost kontrolü (`G1..Gn`) ve hazır rampalar (`Islak Tutunma`, `Cadde`, `Drag`, `%100 Sabit`). |
-| **5** | **`YAKIT`** | Tüm yakıtlar renk kodlu tek sekmede: **Mavi (Performans/Yarış)**, **Yeşil (Normal/Standart + Temiz)** ve **Kırmızı (Kötü/Düşük Oktan + Bayat/Kirli/Sulu Yakıt)**. |
-| **6** | **`EGZOZ`** | Canlı **Gelişmiş Devir Kesici (Kesici Sesi)** ve **Aftermarket Egzoz Valfi Kontrolcüsü**. |
+| **1** | **`TUNING`** | `STOCK`, `STAGE 1`, `STAGE 2`, `STAGE 3`, `CUSTOM` seçimleri, **`Indestructible Engine`** & **`Indestructible Clutch`** korumaları, **Termal Koruma** (`Sıkı / Dengeli / Kapalı` + 6 sıcaklık sensörü), güç/tork/basınç/kesici fark özetleri, otomatik kalibrasyon profili ve profil kaydet/sıfırla. |
+| **2** | **`EGZOZ`** | Canlı **Gelişmiş Devir Kesici (Kesici Sesi)** ve **Aftermarket Egzoz Valfi Kontrolcüsü**. |
+| **3** | **`YAKIT`** | Tüm yakıtlar renk kodlu tek sekmede: **Mavi (Performans/Yarış)**, **Yeşil (Normal/Standart + Temiz)** ve **Kırmızı (Kötü/Düşük Oktan + Bayat/Kirli/Sulu Yakıt)**. |
+| **4** | **`MAP`** | Canlı özel harita kaydırıcıları (Alt/Orta/Üst devir tork, genel güç çarpanı, turbo basınç & spool, SC kasnak & bypass, devir kesici, gaz tepkisi, AFR zenginleştirme, egzoz patlatma/burble). |
+| **5** | **`ANTI-LAG`** | `universal_antilag_als.zip` ile entegre Anti-Lag (`STREET / SPORT / RALLY WRC`), `2-Step Launch Control` ve `Rolling Anti-Lag [U]`. |
+| **6** | **`SİSTEM`** | Kayıtlı araç profilleri ve `Alt + E` arayüz gizleme kısayol bilgisi. |
 | **7** | **`COLD START`** | **Gerçekçi Soğuk Çalıştırma** ayarları, iklim/ortam seçimi, soğuk başlatma butonları ve canlı soğuk motor telemetrisi. |
-| **8** | **`ALS`** | `universal_antilag_als.zip` ile entegre Anti-Lag (`STREET / SPORT / RALLY WRC`), `2-Step Launch Control` ve `Rolling Anti-Lag [U]`. |
-| **9** | **`YIPRANMA`** | Motor sağlığı, alt bileşen yıpranması, yağ sistemi & mavi dumanlı yağ yakma, hedefli bakım ve gerçek arıza simülasyonları. |
+| **8** | **`YIPRANMA`** | Motor sağlığı, alt bileşen yıpranması, yağ sistemi & mavi dumanlı yağ yakma, hedefli bakım ve gerçek arıza simülasyonları. |
+| **9** | **`BOOST BY GEAR`** | Canlı vites bazlı boost kontrolü (`G1..Gn`) ve hazır rampalar (`Islak Tutunma`, `Cadde`, `Drag`, `%100 Sabit`). |
 | **10** | **`DYNO`** | Canlı Dyno grafiği (`Stock` vs `Aktif Stage` + canlı RPM imleci), karşılaştırma tablosu ve `0–100`, `100–200`, `400m` ölçümleri. |
 
 ## Özellikler

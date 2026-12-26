@@ -8,11 +8,11 @@ angular.module('beamng.apps')
       tabSystem: 'SYSTEM',
       tabStages: 'TUNING',
       tabCustom: 'MAP',
-      tabGear: 'BOOST',
+      tabGear: 'BOOST BY GEAR',
       tabFuel: 'FUEL',
       tabPro: 'EXHAUST',
       tabCold: 'COLD START',
-      tabAls: 'ALS',
+      tabAls: 'ANTI-LAG',
       tabWear: 'WEAR',
       tabDyno: 'DYNO',
       noIceTitle: 'No Combustion Engine Detected',
@@ -237,15 +237,22 @@ angular.module('beamng.apps')
       alsRollingHint: 'HOLD [U] + THROTTLE > 20% FOR ROLLING ALS / MANUAL SPOOL',
       alsRollingLocked: 'ROLLING LOCK ACTIVE',
       alsTurboRpm: 'TURBO RPM',
-      alsState_active: 'ALS ACTIVE',
-      alsState_launch: '2-STEP LAUNCH',
-      alsState_rolling: 'ROLLING ALS',
-      alsState_manual: 'MANUAL SPOOL',
-      alsState_armed: 'ARMED',
-      alsState_standby: 'STANDBY',
+      alsState_active: 'ANTI-LAG ACTIVE',
+      alsState_launch: 'LAUNCH MODE',
+      alsState_rolling: 'ANTI-LAG ACTIVE',
+      alsState_manual: 'LAUNCH MODE',
+      alsState_armed: 'ALS ARMED',
+      alsState_standby: 'ALS STANDBY',
       alsState_cooldown: 'COOLDOWN',
       alsState_noturbo: 'NO TURBO',
       alsState_off: 'OFF',
+      alsHdr_launch: 'LAUNCH MODE',
+      alsHdr_active: 'ANTI-LAG ACTIVE',
+      alsHdr_armed: 'ALS ARMED',
+      alsHdr_standby: 'ALS STANDBY',
+      alsHdr_cooldown: 'ALS COOLDOWN',
+      alsHdr_launchArmed: 'LAUNCH ARMED',
+      alsHdr_noturbo: 'NO TURBO',
       reason_coolant: 'COOLANT OVERHEAT',
       reason_oil: 'OIL OVERHEAT',
       reason_turbo: 'TURBO OVERHEAT',
@@ -271,11 +278,11 @@ angular.module('beamng.apps')
       tabSystem: 'SİSTEM',
       tabStages: 'TUNING',
       tabCustom: 'MAP',
-      tabGear: 'BOOST',
+      tabGear: 'BOOST BY GEAR',
       tabFuel: 'YAKIT',
       tabPro: 'EGZOZ',
       tabCold: 'COLD START',
-      tabAls: 'ALS',
+      tabAls: 'ANTI-LAG',
       tabWear: 'YIPRANMA',
       tabDyno: 'DYNO',
       noIceTitle: 'İçten Yanmalı Motor Algılanmadı',
@@ -500,15 +507,22 @@ angular.module('beamng.apps')
       alsRollingHint: 'ROLLING ALS / ANLIK SPOOL İÇİN [U] BASILI TUT + GAZ > %20',
       alsRollingLocked: 'ROLLING KİLİT AKTİF',
       alsTurboRpm: 'TURBO RPM',
-      alsState_active: 'ALS AKTİF',
-      alsState_launch: '2-STEP LAUNCH',
-      alsState_rolling: 'ROLLING ALS',
-      alsState_manual: 'MANUEL SPOOL',
+      alsState_active: 'ANTI-LAG AKTİF',
+      alsState_launch: 'LAUNCH MODU',
+      alsState_rolling: 'ANTI-LAG AKTİF',
+      alsState_manual: 'LAUNCH MODU',
       alsState_armed: 'HAZIR (ARMED)',
       alsState_standby: 'BEKLEMEDE',
       alsState_cooldown: 'SOĞUYOR',
       alsState_noturbo: 'TURBO YOK',
       alsState_off: 'KAPALI',
+      alsHdr_launch: 'LAUNCH MODU',
+      alsHdr_active: 'ANTI-LAG AKTİF',
+      alsHdr_armed: 'ALS HAZIR',
+      alsHdr_standby: 'ALS BEKLEME',
+      alsHdr_cooldown: 'ALS SOĞUMA',
+      alsHdr_launchArmed: 'LAUNCH HAZIR',
+      alsHdr_noturbo: 'TURBO YOK',
       reason_coolant: 'HARARET (SU)',
       reason_oil: 'YAĞ AŞIRI SICAK',
       reason_turbo: 'TURBO AŞIRI SICAK',
@@ -592,14 +606,14 @@ angular.module('beamng.apps')
       gap: 6px;
       flex-shrink: 0;
     }
-    .uecu-brand { display: flex; flex-direction: column; min-width: 0; }
-    .uecu-title-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .uecu-title { font-weight: 800; font-size: 13px; letter-spacing: 0.9px; color: #ffffff; }
+    .uecu-brand { display: flex; flex-direction: column; min-width: 0; flex: 1; overflow: hidden; }
+    .uecu-title-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+    .uecu-title { font-weight: 800; font-size: 12.5px; letter-spacing: 0.7px; color: #ffffff; white-space: nowrap; flex-shrink: 0; }
     .uecu-badge {
-      font-size: 9px; font-weight: 700; letter-spacing: 0.45px;
-      padding: 2px 5px; border-radius: 4px;
+      font-size: 8.5px; font-weight: 700; letter-spacing: 0.3px;
+      padding: 2px 4.5px; border-radius: 4px;
       background: rgba(255, 106, 0, 0.18); color: #ff8c3a; border: 1px solid rgba(255, 106, 0, 0.4);
-      white-space: nowrap;
+      white-space: nowrap; flex-shrink: 0;
     }
     .uecu-badge.cyan { background: rgba(0, 210, 255, 0.14); color: #38e2ff; border-color: rgba(0, 210, 255, 0.35); }
     .uecu-badge.blue { background: rgba(59, 130, 246, 0.22); color: #60a5fa; border-color: rgba(59, 130, 246, 0.52); }
@@ -703,10 +717,10 @@ angular.module('beamng.apps')
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: #93a3bc;
       border-radius: 6px;
-      padding: 5px 3px;
-      font-size: 9.5px;
+      padding: 5px 2px;
+      font-size: 9px;
       font-weight: 800;
-      letter-spacing: 0.35px;
+      letter-spacing: 0.2px;
       text-align: center;
       cursor: pointer;
       transition: all 0.14s ease;
@@ -1083,7 +1097,7 @@ angular.module('beamng.apps')
               ng-click="setTab('fuel')">{{ ecu.raceFuel.profile.rating }}</span>
         <span class="uecu-badge red" style="cursor:pointer;"
               ng-if="ecu.supported && als.connected && (als.data.isEnabled || als.data.launchEnabled || als.data.manualHold)"
-              ng-click="setTab('als')">ALS {{ tr('alsState_' + (als.data.state || 'off')) }}</span>
+              ng-click="setTab('als')">{{ alsHeaderBadgeText() }}</span>
       </div>
       <div class="uecu-sub" ng-if="ecu.supported">
         {{ ecu.vehicleInfo.model | uppercase }} &bull; {{ ecu.vehicleInfo.uiName }} &bull; VALVE {{ tel.valveOpenPct }}%
@@ -1111,7 +1125,7 @@ angular.module('beamng.apps')
        style="cursor:pointer;"
        ng-if="ecu.supported && (tel.protectionStatus === 'warning' || tel.protectionStatus === 'limp')"
        ng-class="tel.protectionStatus"
-       ng-click="setTab('system')">
+       ng-click="setTab('stages')">
     <span>&#9888; {{ tel.protectionStatus === 'limp' ? tr('protLimp') : tr('protWarning') }}: {{ tr('reason_' + (tel.protectionReason || 'coolant')) }}</span>
     <span>-{{ tel.boostDeratePct }}% BOOST</span>
   </div>
@@ -1179,17 +1193,17 @@ angular.module('beamng.apps')
     <button class="uecu-pill-btn" ng-click="refreshVehicle()">RE-SCAN POWERTRAIN</button>
   </div>
 
-  <!-- 10 NAVIGATION TABS (SYSTEM FIRST ... DYNO LAST; toggled by +/-) -->
+  <!-- 10 NAVIGATION TABS (5x2 CUSTOM ORDER) -->
   <div class="uecu-tabs" ng-if="ecu.supported && !ui.compact">
-    <div class="uecu-tab" ng-class="{active: ui.tab === 'system'}" ng-click="setTab('system')">{{ tr('tabSystem') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'stages'}" ng-click="setTab('stages')">{{ tr('tabStages') }}</div>
-    <div class="uecu-tab" ng-class="{active: ui.tab === 'custom'}" ng-click="setTab('custom')">{{ tr('tabCustom') }}</div>
-    <div class="uecu-tab" ng-class="{active: ui.tab === 'gear'}" ng-click="setTab('gear')">{{ tr('tabGear') }}</div>
-    <div class="uecu-tab" ng-class="{'active': ui.tab === 'fuel', 'fuel-perf-dot': ui.tab !== 'fuel' && fuelCategory() === 'perf', 'fuel-normal-dot': ui.tab !== 'fuel' && fuelCategory() === 'normal', 'fuel-poor-dot': ui.tab !== 'fuel' && fuelCategory() === 'poor'}" ng-click="setTab('fuel')">{{ tr('tabFuel') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'pro'}" ng-click="setTab('pro')">{{ tr('tabPro') }}</div>
-    <div class="uecu-tab" ng-class="{active: ui.tab === 'cold', 'ice-dot': ui.tab !== 'cold' && tel.coldPhase && tel.coldPhase !== 'warm'}" ng-click="setTab('cold')">{{ tr('tabCold') }}</div>
+    <div class="uecu-tab" ng-class="{'active': ui.tab === 'fuel', 'fuel-perf-dot': ui.tab !== 'fuel' && fuelCategory() === 'perf', 'fuel-normal-dot': ui.tab !== 'fuel' && fuelCategory() === 'normal', 'fuel-poor-dot': ui.tab !== 'fuel' && fuelCategory() === 'poor'}" ng-click="setTab('fuel')">{{ tr('tabFuel') }}</div>
+    <div class="uecu-tab" ng-class="{active: ui.tab === 'custom'}" ng-click="setTab('custom')">{{ tr('tabCustom') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'als', 'als-live': als.connected && (als.data.isEnabled || als.data.launchEnabled || als.data.manualHold)}" ng-click="setTab('als')">{{ tr('tabAls') }}</div>
+    <div class="uecu-tab" ng-class="{active: ui.tab === 'system'}" ng-click="setTab('system')">{{ tr('tabSystem') }}</div>
+    <div class="uecu-tab" ng-class="{active: ui.tab === 'cold', 'ice-dot': ui.tab !== 'cold' && tel.coldPhase && tel.coldPhase !== 'warm'}" ng-click="setTab('cold')">{{ tr('tabCold') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'wear', 'warn-dot': tel.activeFaults && tel.activeFaults.length > 0}" ng-click="setTab('wear')">{{ tr('tabWear') }}</div>
+    <div class="uecu-tab" ng-class="{active: ui.tab === 'gear'}" ng-click="setTab('gear')">{{ tr('tabGear') }}</div>
     <div class="uecu-tab" ng-class="{active: ui.tab === 'dyno'}" ng-click="setTab('dyno')">{{ tr('tabDyno') }}</div>
   </div>
 
@@ -1287,6 +1301,27 @@ angular.module('beamng.apps')
               {{ ecu.durability.indestructibleClutch ? 'ON' : 'OFF' }}
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- THERMAL PROTECTION (UNDER ENGINE & CLUTCH PROTECTION) -->
+      <div class="uecu-panel">
+        <div class="uecu-panel-hdr">
+          <span>{{ tr('thermalProtTitle') }}</span>
+          <span class="uecu-badge" ng-class="protBadgeClass(tel.protectionStatus)">{{ protLabel(tel.protectionStatus) }}</span>
+        </div>
+        <div class="uecu-btn-row">
+          <button class="uecu-pill-btn" style="flex:1;" ng-class="{active: ecu.activeConfig.thermalProtectionMode === 'strict'}" ng-click="setProtMode('strict')">{{ tr('protStrict') }}</button>
+          <button class="uecu-pill-btn" style="flex:1;" ng-class="{active: ecu.activeConfig.thermalProtectionMode === 'balanced'}" ng-click="setProtMode('balanced')">{{ tr('protBalanced') }}</button>
+          <button class="uecu-pill-btn" style="flex:1;" ng-class="{active: ecu.activeConfig.thermalProtectionMode === 'off'}" ng-click="setProtMode('off')">{{ tr('protOff') }}</button>
+        </div>
+        <div class="uecu-sensor-grid">
+          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('coolant') }}</div><div class="uecu-sensor-v">{{ tel.coolantTemp | number:0 }} &deg;C</div></div>
+          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('oil') }}</div><div class="uecu-sensor-v">{{ tel.oilTemp | number:0 }} &deg;C</div></div>
+          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('cylWall') }}</div><div class="uecu-sensor-v">{{ tel.cylWallTemp | number:0 }} &deg;C</div></div>
+          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('egt') }}</div><div class="uecu-sensor-v">{{ tel.exhaustTemp | number:0 }} &deg;C</div></div>
+          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('fuel') }}</div><div class="uecu-sensor-v">{{ tel.fuelRateL100 | number:1 }} L/100</div></div>
+          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('extraHeat') }}</div><div class="uecu-sensor-v">{{ formatHeatKw(tel.extraHeatWatts) }} kW</div></div>
         </div>
       </div>
 
@@ -2090,28 +2125,8 @@ angular.module('beamng.apps')
 
     </div>
 
-    <!-- ==================== TAB 7: SYSTEM (THERMAL PROTECTION & SAVED PROFILES) ==================== -->
+    <!-- ==================== TAB: SYSTEM (SAVED PROFILES & HOTKEY) ==================== -->
     <div ng-if="ui.tab === 'system'" style="display:flex; flex-direction:column; gap:8px;">
-      <div class="uecu-panel">
-        <div class="uecu-panel-hdr">
-          <span>{{ tr('thermalProtTitle') }}</span>
-          <span class="uecu-badge" ng-class="protBadgeClass(tel.protectionStatus)">{{ protLabel(tel.protectionStatus) }}</span>
-        </div>
-        <div class="uecu-btn-row">
-          <button class="uecu-pill-btn" style="flex:1;" ng-class="{active: ecu.activeConfig.thermalProtectionMode === 'strict'}" ng-click="setProtMode('strict')">{{ tr('protStrict') }}</button>
-          <button class="uecu-pill-btn" style="flex:1;" ng-class="{active: ecu.activeConfig.thermalProtectionMode === 'balanced'}" ng-click="setProtMode('balanced')">{{ tr('protBalanced') }}</button>
-          <button class="uecu-pill-btn" style="flex:1;" ng-class="{active: ecu.activeConfig.thermalProtectionMode === 'off'}" ng-click="setProtMode('off')">{{ tr('protOff') }}</button>
-        </div>
-        <div class="uecu-sensor-grid">
-          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('coolant') }}</div><div class="uecu-sensor-v">{{ tel.coolantTemp | number:0 }} &deg;C</div></div>
-          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('oil') }}</div><div class="uecu-sensor-v">{{ tel.oilTemp | number:0 }} &deg;C</div></div>
-          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('cylWall') }}</div><div class="uecu-sensor-v">{{ tel.cylWallTemp | number:0 }} &deg;C</div></div>
-          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('egt') }}</div><div class="uecu-sensor-v">{{ tel.exhaustTemp | number:0 }} &deg;C</div></div>
-          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('fuel') }}</div><div class="uecu-sensor-v">{{ tel.fuelRateL100 | number:1 }} L/100</div></div>
-          <div class="uecu-sensor"><div class="uecu-sensor-k">{{ tr('extraHeat') }}</div><div class="uecu-sensor-v">{{ formatHeatKw(tel.extraHeatWatts) }} kW</div></div>
-        </div>
-      </div>
-
       <div class="uecu-panel">
         <div class="uecu-panel-hdr">
           <span>{{ tr('profilesTitle') }} ({{ savedProfiles.length }})</span>
@@ -2336,6 +2351,22 @@ angular.module('beamng.apps')
           v.barGradient = 'linear-gradient(90deg, #0284c7, #38bdf8)';
         }
       }
+
+      scope.alsHeaderBadgeText = function () {
+        const d = scope.als && scope.als.data;
+        if (!d) return '';
+        const st = d.state || 'off';
+        const speedKmh = Number(scope.tel && scope.tel.speedKmh) || 0;
+        if (st === 'launch' || st === 'manual') return scope.tr('alsHdr_launch');
+        if (st === 'rolling' || st === 'active') return scope.tr('alsHdr_active');
+        if (d.manualHold) return speedKmh >= 12 ? scope.tr('alsHdr_active') : scope.tr('alsHdr_launch');
+        if (st === 'cooldown') return scope.tr('alsHdr_cooldown');
+        if (st === 'armed') return scope.tr('alsHdr_armed');
+        if (st === 'standby') return scope.tr('alsHdr_standby');
+        if (st === 'noturbo') return scope.tr('alsHdr_noturbo');
+        if (d.launchEnabled) return scope.tr('alsHdr_launchArmed');
+        return scope.tr('alsHdr_armed');
+      };
 
       scope.tr = function (key) {
         const dict = I18N[scope.prefs.lang] || I18N.en;
