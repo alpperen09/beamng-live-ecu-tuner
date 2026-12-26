@@ -12,7 +12,8 @@ DIST_DIR = os.path.join(WORKSPACE, "dist")
 ZIP_PATH = os.path.join(DIST_DIR, "universal_ecu_tuner.zip")
 
 REQUIRED_ENTRIES = {
-    "mod_info/universal_ecu_tuner/info.json",
+    "mod_info/UECUTUNER/info.json",
+    "mod_info/UECUTUNER/icon.jpg",
     "scripts/universalEcuTuner/modScript.lua",
     "lua/ge/extensions/universalEcuManager.lua",
     "lua/ge/extensions/core/input/actions/universalEcu.json",
@@ -53,6 +54,9 @@ def build_zip():
         assert not missing, f"Missing required entries in ZIP: {missing}"
         for name in sorted(names):
             assert "\\" not in name, f"Backslash found in ZIP entry: {name}"
+            if name.startswith("mod_info/") and name.endswith("/info.json"):
+                mod_id = name.split("/")[1]
+                assert mod_id.isalnum(), f"BeamNG mod_info folder must be alphanumeric (no underscores): {mod_id}"
             if name.endswith(".json"):
                 json.loads(zf.read(name).decode("utf-8"))
 
