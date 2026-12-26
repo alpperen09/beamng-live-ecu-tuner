@@ -17,10 +17,27 @@ local uiPrefs = {
   lang = "en",
   unitPressure = "psi",
   unitPower = "hp",
-  unitTemp = "c"
+  unitTemp = "c",
+  gaugesHidden = false
 }
 
+local uiHidden = false
 local loaded = false
+
+function M.notify(msg, category, icon, ttl)
+  if type(msg) ~= "string" or msg == "" then return end
+  if guihooks and guihooks.message then
+    guihooks.message(msg, ttl or 3, category or "vehicle.universalEcu.info", icon or "cogs")
+  end
+end
+
+local function pushLangToVehicle(veh)
+  if not veh or not veh.queueLuaCommand then return end
+  veh:queueLuaCommand(string.format(
+    "if extensions.universalEcu and extensions.universalEcu.setUiLang then extensions.universalEcu.setUiLang(%q) end",
+    uiPrefs.lang or "en"
+  ))
+end
 
 local function ensureDir()
   if FS and FS.directoryExists and not FS:directoryExists(PROFILE_DIR) then
@@ -43,6 +60,7 @@ local function loadFromDisk()
       if prefs.unitPressure == "psi" or prefs.unitPressure == "bar" then uiPrefs.unitPressure = prefs.unitPressure end
       if prefs.unitPower == "hp" or prefs.unitPower == "kw" then uiPrefs.unitPower = prefs.unitPower end
       if prefs.unitTemp == "c" or prefs.unitTemp == "f" then uiPrefs.unitTemp = prefs.unitTemp end
+      if type(prefs.gaugesHidden) == "boolean" then uiPrefs.gaugesHidden = prefs.gaugesHidden end
     end
   end
 end
@@ -92,10 +110,36 @@ end
 local function emitPrefsAndProfilesToUI()
   if not guihooks or not guihooks.trigger then return end
   guihooks.trigger("UniversalEcuPrefs", uiPrefs)
+  guihooks.trigger("UniversalEcuUiVisibility", { hidden = uiHidden })
   guihooks.trigger("UniversalEcuProfiles", {
     count = #buildProfilesSummary(),
     profiles = buildProfilesSummary()
   })
+end
+
+function M.toggleUiVisibility()
+  loadFromDisk()
+  uiHidden = not uiHidden
+  if guihooks and guihooks.trigger then
+    guihooks.trigger("UniversalEcuUiVisibility", { hidden = uiHidden })
+  end
+  local isTr = (uiPrefs.lang == "tr")
+  local msg
+  if uiHidden then
+    msg = isTr
+      and "Universal ECU arayüzü gizlendi — geri açmak için [action=universalEcu_toggleUi] tuşuna basın"
+      or "Universal ECU UI hidden — press [action=universalEcu_toggleUi] to restore"
+  else
+    msg = isTr
+      and "Universal ECU arayüzü açıldı ([action=universalEcu_toggleUi])"
+      or "Universal ECU UI restored ([action=universalEcu_toggleUi])"
+  end
+  M.notify(msg, "vehicle.universalEcu.ui", "cogs", 3.5)
+  return uiHidden
+end
+
+function M.getUiHidden()
+  return uiHidden
 end
 
 -- Called by Vehicle Lua when a vehicle spawns and initializes universalEcu
@@ -137,25 +181,42 @@ function M.onVehicleSaveProfile(vehId, profileData, silent)
   end
 end
 
-function M.deleteProfile(profileKey)
+function M.deleteProfile(profileKey, silent)
   loadFromDisk()
   if type(profileKey) ~= "string" then return end
   if profilesDb.profiles[profileKey] then
+    local model = profilesDb.profiles[profileKey].vehicleModel or profileKey
     profilesDb.profiles[profileKey] = nil
     saveProfilesToDisk()
     emitPrefsAndProfilesToUI()
+    if not silent then
+      local isTr = (uiPrefs.lang == "tr")
+      M.notify(
+        isTr and ("ECU Profili silindi: " .. string.upper(tostring(model))) or ("ECU Profile deleted: " .. string.upper(tostring(model))),
+        "vehicle.universalEcu.profile",
+        "cogs",
+        3
+      )
+    end
   end
 end
 
-function M.setUiPrefs(newPrefs)
+function M.setUiPrefs(newPrefs, notifyText, notifyIcon)
   loadFromDisk()
   if type(newPrefs) ~= "table" then return end
   if newPrefs.lang == "en" or newPrefs.lang == "tr" then uiPrefs.lang = newPrefs.lang end
   if newPrefs.unitPressure == "psi" or newPrefs.unitPressure == "bar" then uiPrefs.unitPressure = newPrefs.unitPressure end
   if newPrefs.unitPower == "hp" or newPrefs.unitPower == "kw" then uiPrefs.unitPower = newPrefs.unitPower end
   if newPrefs.unitTemp == "c" or newPrefs.unitTemp == "f" then uiPrefs.unitTemp = newPrefs.unitTemp end
+  if type(newPrefs.gaugesHidden) == "boolean" then uiPrefs.gaugesHidden = newPrefs.gaugesHidden end
   savePrefsToDisk()
   emitPrefsAndProfilesToUI()
+  if be and be.getPlayerVehicle then
+    pushLangToVehicle(be:getPlayerVehicle(0))
+  end
+  if type(notifyText) == "string" and notifyText ~= "" then
+    M.notify(notifyText, "vehicle.universalEcu.prefs", notifyIcon or "cogs", 2.5)
+  end
 end
 
 function M.requestManagerData()
@@ -168,7 +229,10 @@ function M.requestActiveVehicleSync()
   if not be or not be.getPlayerVehicle then return end
   local veh = be:getPlayerVehicle(0)
   if veh and veh.queueLuaCommand then
-    veh:queueLuaCommand("if not extensions.universalEcu then extensions.loadAtRoot('lua/vehicle/extensions/auto/universalEcu', '') end; if extensions.universalEcu then extensions.universalEcu.requestState() end")
+    veh:queueLuaCommand(string.format(
+      "if not extensions.universalEcu then extensions.loadAtRoot('extensions/auto/universalEcu', '') end; if extensions.universalEcu then if extensions.universalEcu.setUiLang then extensions.universalEcu.setUiLang(%q) end; extensions.universalEcu.requestState() end",
+      uiPrefs.lang or "en"
+    ))
   end
 end
 
@@ -178,6 +242,12 @@ end
 
 function M.onExtensionLoaded()
   loadFromDisk()
+  if core_input_actions and core_input_actions.onFileChanged then
+    core_input_actions.onFileChanged("/lua/ge/extensions/core/input/actions/universalEcu.json")
+  end
+  if core_input_bindings and core_input_bindings.forceRefresh then
+    core_input_bindings.forceRefresh(0.1)
+  end
   log("I", "universalEcuManager", "Universal ECU Tuning System GE manager loaded.")
 end
 
@@ -188,7 +258,7 @@ function M.onVehicleSpawned(vehId)
   if veh and veh.queueLuaCommand then
     -- Safety net: auto/universalEcu loads automatically on spawn, but this ensures
     -- hot-activation of the mod on already-running sessions works seamlessly too.
-    veh:queueLuaCommand("if not extensions.universalEcu then extensions.loadAtRoot('lua/vehicle/extensions/auto/universalEcu', '') end")
+    veh:queueLuaCommand("if not extensions.universalEcu then extensions.loadAtRoot('extensions/auto/universalEcu', '') end")
   end
 end
 
@@ -197,6 +267,7 @@ function M.onVehicleSwitched(oldId, newId, player)
   if newId and newId >= 0 then
     local veh = be and be:getObjectByID(newId)
     if veh and veh.queueLuaCommand then
+      pushLangToVehicle(veh)
       veh:queueLuaCommand("if extensions.universalEcu then extensions.universalEcu.requestState() end")
     end
   end
@@ -206,7 +277,8 @@ end
 function M.onSerialize()
   return {
     profilesDb = profilesDb,
-    uiPrefs = uiPrefs
+    uiPrefs = uiPrefs,
+    uiHidden = uiHidden
   }
 end
 
@@ -214,6 +286,7 @@ function M.onDeserialized(data)
   if type(data) == "table" then
     if type(data.profilesDb) == "table" then profilesDb = data.profilesDb end
     if type(data.uiPrefs) == "table" then uiPrefs = data.uiPrefs end
+    if type(data.uiHidden) == "boolean" then uiHidden = data.uiHidden end
     loaded = true
   end
 end

@@ -14,5 +14,29 @@
     "onDown": "if extensions.universalEcu then extensions.universalEcu.toggleStockTuned() end",
     "title": "Universal ECU: Toggle Stock / Tuned",
     "desc": "Instantly toggles between Stock factory map and the last active tuned stage."
+  },
+  "universalEcu_cycleExhaustValve": {
+    "cat": "vehicle",
+    "order": 91.3,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.cycleExhaustValveMode() end",
+    "title": "Universal ECU: Cycle Exhaust Valve",
+    "desc": "Cycles Aftermarket Exhaust Valve between Closed, Comfort, Smart Auto, Sport, and Open Straight-Pipe."
+  },
+  "universalEcu_cycleRevLimiter": {
+    "cat": "vehicle",
+    "order": 91.4,
+    "ctx": "vlua",
+    "onDown": "if extensions.universalEcu then extensions.universalEcu.cycleRevLimiterStyle() end",
+    "title": "Universal ECU: Cycle Rev Limiter Sound",
+    "desc": "Cycles Advanced Rev Limiter sound & cut character (Soft, Fuel Cut, Fast Rally, Slow Chop, Gunshot, Popcorn, Bee*R)."
+  },
+  "universalEcu_toggleUi": {
+    "cat": "vehicle",
+    "order": 91.5,
+    "ctx": "tlua",
+    "onDown": "if extensions.universalEcuManager then extensions.universalEcuManager.toggleUiVisibility() end",
+    "title": "Universal ECU: Show / Hide UI Panel",
+    "desc": "Completely hides or restores the Universal ECU Tuner in-game UI overlay."
   }
 }

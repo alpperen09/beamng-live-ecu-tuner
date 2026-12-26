@@ -105,7 +105,7 @@ local function recordBest(stageBenchmarks, stageId, key, val, higherIsBetter)
 end
 
 -- Called every GFX frame BEFORE powertrain.updateGFX so device.spentEnergy is intact!
-function M.updateGFX(tState, device, baseline, cfg, dt)
+function M.updateGFX(tState, device, baseline, cfg, dt, fuelProfile, coldState)
   if not tState or not device or not baseline or dt <= 0 then
     return
   end
@@ -149,9 +149,10 @@ function M.updateGFX(tState, device, baseline, cfg, dt)
   if tState.boostPSI > tState.peakObservedPSI then tState.peakObservedPSI = tState.boostPSI end
 
   -- Real instantaneous fuel burn rate from BeamNG's device.spentEnergy (Joules accumulated this frame!)
+  -- Scale by fuel energy density so E85 (~30% less J/L) & C16/Meth reflect real volumetric L/h flow!
   local spentJ = max(device.spentEnergy or 0, 0)
-  local jPerL = baseline.isDiesel and DIESEL_J_PER_L or GASOLINE_J_PER_L
-  local instantLph = (spentJ / jPerL) * (3600 / dtSafe)
+  local baseJPerL = baseline.isDiesel and DIESEL_J_PER_L or GASOLINE_J_PER_L
+  local instantLph = (spentJ / baseJPerL) * (3600 / dtSafe)
   -- Smooth slightly for clean readout
   local fAlpha = min(dtSafe * 5.0, 1.0)
   tState._smoothFuelLph = tState._smoothFuelLph + (instantLph - tState._smoothFuelLph) * fAlpha
@@ -162,19 +163,21 @@ function M.updateGFX(tState, device, baseline, cfg, dt)
     tState.fuelRateL100 = 0
   end
 
-  -- Estimated Lambda / AFR reflecting load + ECU fuel enrichment map
+  -- Estimated Wideband AFR reflecting active fuel stoichiometry (e.g. 14.7 Pump vs 9.8 E85 vs 8.6 Meth) + load + cold enrichment!
   local enrichFrac = (cfg and cfg.fuelEnrichmentPct or 0) * 0.01
+  local coldEnrich = (coldState and coldState.coldFuelMult and (coldState.coldFuelMult - 1.0)) or 0
+  local stoich = (fuelProfile and fuelProfile.stoichAfr) or 14.7
   if baseline.isDiesel then
-    -- Diesels run lean at idle (~45:1) down to ~17.5:1 at full load (richer with heavy tuning)
     local baseDieselAfr = 42.0 - load * 23.0
-    tState.estimatedAfr = round1(max(baseDieselAfr / (1 + enrichFrac * 0.5 * load), 13.5))
+    tState.estimatedAfr = round1(max(baseDieselAfr / (1 + (enrichFrac + coldEnrich * 0.5) * 0.5 * max(load, 0.2)), 13.0))
   else
-    -- Petrol: ~14.7 cruise, ~12.4 WOT stock, richer with enrichment
-    local basePetrolAfr = 14.7 - max(load - 0.55, 0) * 5.1
-    if cfg and cfg.stageId == "stage1" and load >= 0.15 and load <= 0.55 then
-      basePetrolAfr = 15.2 -- lean cruise
+    -- Lambda ~1.0 cruise (1.03 lean cruise S1), ~0.83 WOT
+    local lambda = 1.0 - max(load - 0.55, 0) * 0.34
+    if cfg and cfg.stageId == "stage1" and load >= 0.15 and load <= 0.55 and coldEnrich <= 0.02 then
+      lambda = 1.035 -- lean cruise
     end
-    tState.estimatedAfr = round1(clampValue(basePetrolAfr / (1 + enrichFrac * 0.35 * max(load, 0.2)), 10.2, 16.5))
+    lambda = clampValue(lambda / (1 + enrichFrac * 0.35 * max(load, 0.2) + coldEnrich * 0.55), 0.68, 1.12)
+    tState.estimatedAfr = round1(stoich * lambda)
   end
 
   -- Automatic Road Acceleration Benchmark Recorder (0-100, 0-200, 100-200, 1/4 Mile)
@@ -240,7 +243,7 @@ function M.updateGFX(tState, device, baseline, cfg, dt)
 end
 
 -- Build Before (Stock) vs After (Current Active Stage) Dyno & Spec Comparison
-function M.buildComparison(baseline, currentDyno, cfg)
+function M.buildComparison(baseline, currentDyno, cfg, fuelProfile)
   if not baseline or not currentDyno then
     return nil
   end
@@ -251,9 +254,12 @@ function M.buildComparison(baseline, currentDyno, cfg)
   local curNm = currentDyno.maxTorqueNm or stockNm
 
   local stockBoost = baseline.stockBoostPSI or 0
+  local fuelBoostBonus = (fuelProfile and fuelProfile.boostBonusPSI) or 0
   local curBoost = 0
   if baseline.hasTurbo then
-    curBoost = curBoost + (cfg.stageId == "stock" and baseline.turbo.stockTargetPSI or (cfg.turboTargetPSI or baseline.turbo.stockTargetPSI))
+    local baseTarget = cfg.stageId == "stock" and baseline.turbo.stockTargetPSI or (cfg.turboTargetPSI or baseline.turbo.stockTargetPSI)
+    local appliedBonus = cfg.stageId == "stock" and (fuelBoostBonus * 0.45) or fuelBoostBonus
+    curBoost = curBoost + max(baseTarget + appliedBonus, 1.5)
   end
   if baseline.hasSupercharger then
     local mult = cfg.stageId == "stock" and 1.0 or ((cfg.scPulleyRatioPct or 100) * 0.01)

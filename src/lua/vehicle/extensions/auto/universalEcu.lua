@@ -1,4 +1,4 @@
--- Universal ECU Tuning System - Vehicle Auto-Loaded Extension
+-- Universal ECU Tuning System v1.0 - Vehicle Auto-Loaded Extension
 -- Placed in lua/vehicle/extensions/auto/ so BeamNG.drive v0.40+ loads it automatically
 -- on every spawned vehicle (stock and modded) without touching any original game files.
 
@@ -9,13 +9,17 @@ local calibrator = require("universalEcu/stageCalibrator")
 local runtime = require("universalEcu/ecuRuntime")
 local wearThermals = require("universalEcu/wearAndThermals")
 local telemetry = require("universalEcu/telemetry")
+local advancedRevLimiter = require("universalEcu/advancedRevLimiter")
+local exhaustValve = require("universalEcu/exhaustValve")
+local coldStart = require("universalEcu/coldStart")
+local raceFuel = require("universalEcu/raceFuel")
 
 local max = math.max
 local min = math.min
 local floor = math.floor
 
 local enginesList = {}
-local engineContexts = {} -- engineName -> { device, baseline, suite, activeConfig, customConfig, currentDyno, wearState, telemetryState }
+local engineContexts = {}
 local selectedEngineName = nil
 
 local isInitialized = false
@@ -24,9 +28,21 @@ local pendingReapplyAfterReset = false
 local hasRegisteredQuickAccess = false
 
 local telemetrySendTimer = 0
-local TELEMETRY_INTERVAL = 1 / 16 -- ~16 Hz crisp smooth gauges with minimal overhead
+local TELEMETRY_INTERVAL = 1 / 16
 local profileWearSaveTimer = 0
-local PROFILE_WEAR_SAVE_INTERVAL = 15.0 -- Auto-persist accumulated wear every 15s when driving
+local PROFILE_WEAR_SAVE_INTERVAL = 15.0
+local uiLang = "en"
+
+local function isTr()
+  return uiLang == "tr"
+end
+
+local function notify(msg, category, icon, ttl)
+  if type(msg) ~= "string" or msg == "" then return end
+  if guihooks and guihooks.message then
+    guihooks.message(msg, ttl or 3, category or "vehicle.universalEcu.info", icon or "powerGauge05")
+  end
+end
 
 local function safeDeepCopy(orig)
   if deepcopy then return deepcopy(orig) end
@@ -43,7 +59,17 @@ local function getActiveContext()
   return nil
 end
 
--- Build full UI state snapshot (sent on init, stage change, engine switch, or explicit UI request)
+local function getContextExtras(ctx)
+  local fuelProfile = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  return {
+    fuelProfile = fuelProfile,
+    valveCfg = ctx.valveCfg,
+    revCfg = ctx.revCfg,
+    revState = ctx.revState
+  }
+end
+
+-- Build full UI state snapshot (including v1.0 Rev Limiter, Exhaust Valve, Cold Start & Race Fuel)
 local function buildFullStatePayload()
   local ctx = getActiveContext()
   local engineNames = {}
@@ -64,10 +90,12 @@ local function buildFullStatePayload()
   end
 
   local b = ctx.baseline
-  local comparison = telemetry.buildComparison(b, ctx.currentDyno, ctx.activeConfig)
+  local fuelProfile = raceFuel.getFuelProfile(ctx.fuelId, b, ctx.fuelQuality)
+  local comparison = telemetry.buildComparison(b, ctx.currentDyno, ctx.activeConfig, fuelProfile)
 
   return {
     supported = true,
+    version = "1.0.0",
     vehicleId = obj and obj:getId() or -1,
     engineName = b.engineName,
     engines = engineNames,
@@ -106,11 +134,60 @@ local function buildFullStatePayload()
     wear = {
       wearPercent = floor(ctx.wearState.wearPercent * 10 + 0.5) * 0.1,
       healthPercent = floor((100 - ctx.wearState.wearPercent) * 10 + 0.5) * 0.1,
+      ringWearPct = floor((ctx.wearState.ringWearPct or 0) * 10 + 0.5) * 0.1,
+      bearingWearPct = floor((ctx.wearState.bearingWearPct or 0) * 10 + 0.5) * 0.1,
+      ignitionWearPct = floor((ctx.wearState.ignitionWearPct or 0) * 10 + 0.5) * 0.1,
+      fiWearPct = floor((ctx.wearState.fiWearPct or 0) * 10 + 0.5) * 0.1,
+      oilLevelPct = floor((ctx.wearState.oilLevelPct or 100) * 10 + 0.5) * 0.1,
+      oilQualityPct = floor((ctx.wearState.oilQualityPct or 100) * 10 + 0.5) * 0.1,
+      oilGrade = ctx.wearState.oilGrade or "5w40",
+      oilBurnLPer1000Km = ctx.wearState.oilBurnLPer1000Km or 0,
+      oilBurnSeverity = ctx.wearState.oilBurnSeverity or 0,
+      oilStarvationSeverity = ctx.wearState.oilStarvationSeverity or 0,
+      wearRateMode = ctx.wearState.wearRateMode or "realistic",
+      fiBoostLossPct = floor((ctx.wearState.fiBoostLossFrac or 0) * 1000 + 0.5) * 0.1,
+      activeFaults = ctx.wearState.activeFaults or {},
       stressRate = ctx.wearState.stressRate,
       knockRisk = ctx.wearState.knockRisk,
       powerCoef = floor(ctx.wearState.powerCoef * 1000 + 0.5) * 0.1,
       protectionStatus = ctx.wearState.protectionStatus,
       protectionReason = ctx.wearState.protectionReason
+    },
+    -- v1.0 New Feature Suites
+    revLimiter = {
+      config = ctx.revCfg,
+      activeStyle = ctx.revState.activeStyle,
+      activeSample = ctx.revState.activeSample
+    },
+    exhaustValve = {
+      config = ctx.valveCfg,
+      openPct = floor(ctx.valveState.valveOpenFrac * 100 + 0.5),
+      flowBonusPct = ctx.valveState.flowBonusPct,
+      soundSupported = ctx.valveState.soundSupported
+    },
+    coldStart = {
+      config = ctx.coldCfg,
+      phase = ctx.coldState.phase,
+      coldFactor = ctx.coldState.coldFactor,
+      targetIdleRPM = ctx.coldState.targetIdleRPM,
+      ambientTempC = floor(ctx.coldState.ambientTempC * 10 + 0.5) * 0.1
+    },
+    raceFuel = {
+      fuelId = ctx.fuelId,
+      qualityId = ctx.fuelQuality or "clean",
+      activeSource = (ctx.fuelQuality ~= "clean" or raceFuel.isDegradedFuel(ctx.fuelId, b)) and "wear" or "stage",
+      profile = {
+        id = fuelProfile.id,
+        tier = fuelProfile.tier or "stage",
+        label = fuelProfile.label,
+        rating = fuelProfile.rating,
+        stoichAfr = fuelProfile.stoichAfr,
+        boostBonusPSI = fuelProfile.boostBonusPSI,
+        burnRatePct = floor((fuelProfile.burnRateMult - 1.0) * 100 + 0.5),
+        coolingPct = floor((1.0 - fuelProfile.thermalMult) * 100 + 0.5),
+        knockResist = fuelProfile.knockResist
+      },
+      available = raceFuel.getAvailableFuels(b)
     }
   }
 end
@@ -129,6 +206,8 @@ local function emitTelemetryToUI()
 
   local t = ctx.telemetryState
   local w = ctx.wearState
+  local fuelProfile = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+
   guihooks.trigger("UniversalEcuTelemetry", {
     vehicleId = obj and obj:getId() or -1,
     engineName = ctx.baseline.engineName,
@@ -163,21 +242,47 @@ local function emitTelemetryToUI()
     extraHeatWatts = w.extraHeatWatts,
     wearPercent = floor(w.wearPercent * 10 + 0.5) * 0.1,
     healthPercent = floor((100 - w.wearPercent) * 10 + 0.5) * 0.1,
+    ringWearPct = floor((w.ringWearPct or 0) * 10 + 0.5) * 0.1,
+    bearingWearPct = floor((w.bearingWearPct or 0) * 10 + 0.5) * 0.1,
+    ignitionWearPct = floor((w.ignitionWearPct or 0) * 10 + 0.5) * 0.1,
+    fiWearPct = floor((w.fiWearPct or 0) * 10 + 0.5) * 0.1,
+    oilLevelPct = floor((w.oilLevelPct or 100) * 10 + 0.5) * 0.1,
+    oilQualityPct = floor((w.oilQualityPct or 100) * 10 + 0.5) * 0.1,
+    oilBurnLPer1000Km = w.oilBurnLPer1000Km or 0,
+    oilBurnSeverity = w.oilBurnSeverity or 0,
+    oilStarvationSeverity = w.oilStarvationSeverity or 0,
+    fiBoostLossPct = floor((w.fiBoostLossFrac or 0) * 1000 + 0.5) * 0.1,
+    compRetPct = floor((w.powerCoef or 1.0) * 1000 + 0.5) * 0.1,
+    knockRetardPct = floor((1.0 - (w.knockRetardCoef or 1.0)) * 1000 + 0.5) * 0.1,
+    misfirePct = floor((w.misfireChance or 0) * 1000 + 0.5) * 0.1,
+    activeFaults = w.activeFaults or {},
     stressRate = w.stressRate,
     knockRisk = w.knockRisk,
     protectionStatus = w.protectionStatus,
     protectionReason = w.protectionReason,
-    boostDeratePct = floor(w.boostDerateFrac * 100 + 0.5),
+    boostDeratePct = floor(max(w.boostDerateFrac, max(ctx.coldState.coldBoostDerateFrac, w.fiBoostLossFrac or 0)) * 100 + 0.5),
     run0to100 = t.run0to100,
     run100to200 = t.run100to200,
     runQuarterET = t.runQuarterET,
     runQuarterTrapKmh = t.runQuarterTrapKmh,
     timerActive = t.timerActive,
-    benchmarks = t.stageBenchmarks
+    benchmarks = t.stageBenchmarks,
+    -- v1.0 live status fields
+    revCutting = ctx.revState.isCutting,
+    revStyle = ctx.revCfg.style,
+    valveMode = ctx.valveCfg.mode,
+    valveOpenPct = floor(ctx.valveState.valveOpenFrac * 100 + 0.5),
+    valveFlowBonusPct = ctx.valveState.flowBonusPct,
+    coldPhase = ctx.coldState.phase,
+    coldFactor = ctx.coldState.coldFactor,
+    coldTargetIdleRPM = ctx.coldState.targetIdleRPM,
+    coldAmbientC = floor(ctx.coldState.ambientTempC * 10 + 0.5) * 0.1,
+    fuelId = ctx.fuelId,
+    fuelQuality = ctx.fuelQuality or "clean",
+    fuelRating = fuelProfile.rating
   })
 end
 
--- Request GE manager to persist this vehicle's profile to disk
 local function notifyGESaveProfile(ctx, silent)
   if not obj or not obj.queueGameEngineLua or not ctx then return end
   local profileData = {
@@ -189,7 +294,14 @@ local function notifyGESaveProfile(ctx, silent)
     activeConfig = ctx.activeConfig,
     customConfig = ctx.customConfig,
     wearPercent = floor(ctx.wearState.wearPercent * 100 + 0.5) * 0.01,
-    stageBenchmarks = ctx.telemetryState.stageBenchmarks
+    wearData = wearThermals.exportPersistData(ctx.wearState),
+    stageBenchmarks = ctx.telemetryState.stageBenchmarks,
+    -- v1.0 persisted features
+    revLimiterConfig = ctx.revCfg,
+    exhaustValveConfig = ctx.valveCfg,
+    coldStartConfig = ctx.coldCfg,
+    fuelId = ctx.fuelId,
+    fuelQuality = ctx.fuelQuality or "clean"
   }
   local encoded = serialize(profileData)
   obj:queueGameEngineLua(string.format(
@@ -200,7 +312,6 @@ local function notifyGESaveProfile(ctx, silent)
   ))
 end
 
--- Request GE manager to look up any saved persistent profile for this vehicle
 local function requestGEProfileLoad(ctx)
   if not obj or not obj.queueGameEngineLua or not ctx then return end
   obj:queueGameEngineLua(string.format(
@@ -211,8 +322,7 @@ local function requestGEProfileLoad(ctx)
   ))
 end
 
--- Apply a config to a specific context and refresh dyno & UI
-local function applyContextConfig(ctx, rawCfg, saveToDisk, showToast)
+local function applyContextConfig(ctx, rawCfg, saveToDisk, showToast, customToastMsg, toastCategory, toastIcon)
   if not ctx then return false end
   local cleanCfg = calibrator.sanitizeConfig(rawCfg, ctx.suite, ctx.baseline)
   ctx.activeConfig = cleanCfg
@@ -220,24 +330,29 @@ local function applyContextConfig(ctx, rawCfg, saveToDisk, showToast)
     ctx.customConfig = safeDeepCopy(cleanCfg)
   end
 
-  local ok = runtime.applyConfiguration(ctx.device, ctx.baseline, cleanCfg)
+  local extras = getContextExtras(ctx)
+  local ok = runtime.applyConfiguration(ctx.device, ctx.baseline, cleanCfg, extras)
   if ok then
     ctx.currentDyno = analyzer.extractDynoSummary(ctx.device) or ctx.baseline.stockDyno
     telemetry.resetSessionPeaks(ctx.telemetryState)
+    exhaustValve.forceRefresh(ctx.valveState)
     if saveToDisk then
       notifyGESaveProfile(ctx, true)
     end
-    if showToast and guihooks and guihooks.message then
-      local comp = telemetry.buildComparison(ctx.baseline, ctx.currentDyno, cleanCfg)
-      local msg = string.format("ECU: %s (%.0f HP / %.0f Nm)", cleanCfg.label or cleanCfg.stageId, comp.current.maxPowerHP, comp.current.maxTorqueNm)
-      guihooks.message(msg, 3, "vehicle.universalEcu.stage")
+    if showToast then
+      local msg = customToastMsg
+      if not msg then
+        local comp = telemetry.buildComparison(ctx.baseline, ctx.currentDyno, cleanCfg, extras.fuelProfile)
+        msg = string.format("ECU: %s (%.0f HP / %.0f Nm)", cleanCfg.label or cleanCfg.stageId, comp.current.maxPowerHP, comp.current.maxTorqueNm)
+      end
+      notify(msg, toastCategory or "vehicle.universalEcu.stage", toastIcon or "powerGauge05", 3)
     end
     emitFullStateToUI()
   end
   return ok
 end
 
--- Register BeamNG QuickAccess Radial Menu entries for instant stage cycling
+-- Register BeamNG QuickAccess Radial Menu entries (Stages + Exhaust Valve + Cold Start)
 local function registerQuickAccessMenu()
   if hasRegisteredQuickAccess or not core_quickAccess or not core_quickAccess.addEntry then
     return
@@ -269,7 +384,7 @@ local function registerQuickAccessMenu()
       local stages = {
         {id = "stock", title = "Stock (Factory)"},
         {id = "stage1", title = "Stage 1 (Daily)"},
-        {id = "stage2", title = "Stage 2 (Street/Sport)"},
+        {id = "stage2", title = "Stage 2 (Sport)"},
         {id = "stage3", title = "Stage 3 (Race)"},
         {id = "custom", title = "Custom Map"}
       }
@@ -286,11 +401,28 @@ local function registerQuickAccessMenu()
           end
         })
       end
+      table.insert(entries, {
+        title = "Exhaust Valve (" .. string.upper(ctx.valveCfg.mode) .. ")",
+        icon = "volume",
+        uniqueID = "universalEcu_valveCycle",
+        onSelect = function()
+          M.cycleExhaustValveMode()
+          return {"reload"}
+        end
+      })
+      table.insert(entries, {
+        title = "Trigger Cold Start",
+        icon = "thermometer",
+        uniqueID = "universalEcu_coldStart",
+        onSelect = function()
+          M.triggerColdStart(true)
+          return {"hide"}
+        end
+      })
     end
   })
 end
 
--- Initialize all combustion engines on this vehicle
 local function initVehicleEngines()
   enginesList = analyzer.findCombustionEngines()
   engineContexts = {}
@@ -321,7 +453,16 @@ local function initVehicleEngines()
         customConfig = initialCustom,
         currentDyno = baseline.stockDyno,
         wearState = wearThermals.newState(0),
-        telemetryState = telemetry.newState()
+        telemetryState = telemetry.newState(),
+        -- v1.0 modules
+        revCfg = advancedRevLimiter.defaultConfig(baseline),
+        revState = advancedRevLimiter.newState(),
+        valveCfg = exhaustValve.defaultConfig(),
+        valveState = exhaustValve.newState(engDevice),
+        coldCfg = coldStart.defaultConfig(),
+        coldState = coldStart.newState(baseline),
+        fuelId = raceFuel.defaultFuelId(baseline),
+        fuelQuality = raceFuel.defaultQualityId()
       }
       if not selectedEngineName then
         selectedEngineName = baseline.engineName
@@ -344,6 +485,12 @@ end
 -- Public API (called by UI App via bngApi.activeObjectLua, Hotkeys, or GE Lua)
 -- ============================================================================
 
+function M.setUiLang(lang)
+  if lang == "tr" or lang == "en" then
+    uiLang = lang
+  end
+end
+
 function M.requestState()
   if not isInitialized then
     initVehicleEngines()
@@ -355,6 +502,14 @@ end
 function M.selectEngine(engineName)
   if engineContexts[engineName] then
     selectedEngineName = engineName
+    local ctx = engineContexts[engineName]
+    local label = ctx.baseline and ctx.baseline.uiName or engineName
+    notify(
+      isTr() and ("ECU Motor Seçildi: " .. tostring(label)) or ("ECU Engine Selected: " .. tostring(label)),
+      "vehicle.universalEcu.engine",
+      "engine",
+      3
+    )
     emitFullStateToUI()
     emitTelemetryToUI()
   end
@@ -370,7 +525,6 @@ function M.setStage(stageId, showToast)
     targetCfg.stageId = "custom"
   elseif ctx.suite.presets[stageId] then
     targetCfg = safeDeepCopy(ctx.suite.presets[stageId])
-    -- Carry over user's thermal protection preference across stage switches
     if ctx.activeConfig and ctx.activeConfig.thermalProtectionMode then
       targetCfg.thermalProtectionMode = ctx.activeConfig.thermalProtectionMode
     end
@@ -407,11 +561,13 @@ function M.toggleStockTuned()
   end
 end
 
-function M.applyCustomMap(rawCfg, saveToDisk)
+function M.applyCustomMap(rawCfg, saveToDisk, toastMsg)
   local ctx = getActiveContext()
   if not ctx or type(rawCfg) ~= "table" then return false end
   rawCfg.stageId = "custom"
-  return applyContextConfig(ctx, rawCfg, saveToDisk ~= false, false)
+  local shouldNotify = (type(toastMsg) == "string" and toastMsg ~= "") or toastMsg == true
+  local msg = (type(toastMsg) == "string" and toastMsg ~= "") and toastMsg or nil
+  return applyContextConfig(ctx, rawCfg, saveToDisk ~= false, shouldNotify, msg, "vehicle.universalEcu.map", "powerGauge05")
 end
 
 function M.copyPresetToCustom(presetId)
@@ -423,10 +579,13 @@ function M.copyPresetToCustom(presetId)
   customCopy.label = "Custom"
   customCopy.stressTier = "custom"
   ctx.customConfig = customCopy
-  return applyContextConfig(ctx, customCopy, true, true)
+  local msg = isTr()
+    and ("MAP: " .. string.upper(tostring(presetId or "stage1")) .. " tabanı kopyalandı")
+    or ("MAP: Loaded " .. string.upper(tostring(presetId or "stage1")) .. " base map")
+  return applyContextConfig(ctx, customCopy, true, true, msg, "vehicle.universalEcu.map", "powerGauge05")
 end
 
-function M.setGearBoost(enabled, gearTable)
+function M.setGearBoost(enabled, gearTable, toastMsg)
   local ctx = getActiveContext()
   if not ctx then return false end
   local cfg = safeDeepCopy(ctx.activeConfig)
@@ -440,7 +599,6 @@ function M.setGearBoost(enabled, gearTable)
       end
     end
   end
-  -- If user edits gear boost while on stock, keep stock untouched unless enabled on custom/stage
   if cfg.stageId == "stock" and cfg.gearBoostEnabled then
     cfg = safeDeepCopy(ctx.customConfig)
     cfg.stageId = "custom"
@@ -452,8 +610,283 @@ function M.setGearBoost(enabled, gearTable)
       end
     end
   end
-  return applyContextConfig(ctx, cfg, true, false)
+  local shouldNotify = (toastMsg ~= false)
+  local msg
+  if type(toastMsg) == "string" and toastMsg ~= "" then
+    msg = toastMsg
+  elseif shouldNotify then
+    msg = isTr()
+      and ("Vites Bazlı Boost: " .. (cfg.gearBoostEnabled and "AÇIK" or "KAPALI"))
+      or ("Per-Gear Boost: " .. (cfg.gearBoostEnabled and "ON" or "OFF"))
+  end
+  return applyContextConfig(ctx, cfg, true, shouldNotify, msg, "vehicle.universalEcu.boost", "powerGauge05")
 end
+
+-- ==================== v1.0 PUBLIC APIS ====================
+
+function M.setRevLimiterConfig(rawCfg, showToast, toastMsg)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.revCfg = advancedRevLimiter.sanitizeConfig(rawCfg, ctx.baseline)
+  advancedRevLimiter.install(ctx.device, ctx.baseline, ctx.revCfg, ctx.revState)
+  notifyGESaveProfile(ctx, true)
+  if showToast ~= false then
+    local msg = (type(toastMsg) == "string" and toastMsg ~= "") and toastMsg or (
+      isTr()
+        and ("Devir Kesici: " .. string.upper(ctx.revCfg.style) .. " (" .. tostring(ctx.revCfg.cutRateHz) .. " Hz)")
+        or ("Rev Limiter: " .. string.upper(ctx.revCfg.style) .. " (" .. tostring(ctx.revCfg.cutRateHz) .. " Hz)")
+    )
+    notify(msg, "vehicle.universalEcu.rev", "exhaustMuffler", 3)
+  end
+  emitFullStateToUI()
+  return true
+end
+
+function M.cycleRevLimiterStyle()
+  local ctx = getActiveContext()
+  if not ctx then return end
+  local order = {"oem_soft", "oem_fuel", "fast_rally", "slow_chop", "gunshot_flames", "popcorn_diesel", "bee_r_stutter"}
+  local nextIdx = 1
+  for i, id in ipairs(order) do
+    if id == ctx.revCfg.style then
+      nextIdx = (i % #order) + 1
+      break
+    end
+  end
+  local nextStyleId = order[nextIdx]
+  local st = advancedRevLimiter.STYLES[nextStyleId]
+  local newCfg = safeDeepCopy(ctx.revCfg)
+  newCfg.style = nextStyleId
+  if st and st.cutRateHz and st.cutRateHz > 0 then newCfg.cutRateHz = st.cutRateHz end
+  if st and st.rpmDrop then newCfg.rpmDrop = st.rpmDrop end
+  M.setRevLimiterConfig(newCfg, true)
+end
+
+function M.setExhaustValveConfig(rawCfg, showToast, toastMsg)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.valveCfg = exhaustValve.sanitizeConfig(rawCfg)
+  exhaustValve.forceRefresh(ctx.valveState)
+  local shouldNotify = (showToast ~= false)
+  local msg = nil
+  if shouldNotify then
+    msg = (type(toastMsg) == "string" and toastMsg ~= "") and toastMsg or (
+      isTr()
+        and ("Egzoz Valfi: " .. string.upper(ctx.valveCfg.mode) .. " (" .. string.upper(ctx.valveCfg.tone) .. ")")
+        or ("Exhaust Valve: " .. string.upper(ctx.valveCfg.mode) .. " (" .. string.upper(ctx.valveCfg.tone) .. ")")
+    )
+  end
+  return applyContextConfig(ctx, ctx.activeConfig, true, shouldNotify, msg, "vehicle.universalEcu.valve", "exhaustMuffler")
+end
+
+function M.cycleExhaustValveMode()
+  local ctx = getActiveContext()
+  if not ctx then return end
+  local order = {"closed", "comfort", "auto", "sport", "open"}
+  local nextIdx = 1
+  for i, id in ipairs(order) do
+    if id == ctx.valveCfg.mode then
+      nextIdx = (i % #order) + 1
+      break
+    end
+  end
+  local newCfg = safeDeepCopy(ctx.valveCfg)
+  newCfg.mode = order[nextIdx]
+  M.setExhaustValveConfig(newCfg, true)
+end
+
+function M.setColdStartConfig(rawCfg, toastMsg)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.coldCfg = coldStart.sanitizeConfig(rawCfg)
+  notifyGESaveProfile(ctx, true)
+  local msg = (type(toastMsg) == "string" and toastMsg ~= "") and toastMsg or (
+    isTr()
+      and ("Cold Start: " .. (ctx.coldCfg.enabled and "AKTİF" or "KAPALI") .. " (" .. string.upper(ctx.coldCfg.ambientMode) .. ")")
+      or ("Cold Start: " .. (ctx.coldCfg.enabled and "ON" or "OFF") .. " (" .. string.upper(ctx.coldCfg.ambientMode) .. ")")
+  )
+  notify(msg, "vehicle.universalEcu.cold", "coolantTemp", 3)
+  emitFullStateToUI()
+  return true
+end
+
+function M.triggerColdStart(stopEngine)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.coldCfg.enabled = true
+  local fuelProfile = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  coldStart.triggerColdSoak(ctx.coldState, ctx.device, ctx.baseline, ctx.coldCfg, fuelProfile, stopEngine == true)
+  local msg = isTr()
+    and string.format("Cold Start Hazır (%.0f°C ortam%s)", ctx.coldState.ambientTempC, stopEngine and ", motor durduruldu" or "")
+    or string.format("Cold Start Armed (%.0f°C ambient%s)", ctx.coldState.ambientTempC, stopEngine and ", engine stopped" or "")
+  notify(msg, "vehicle.universalEcu.cold", "coolantTemp", 3.5)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return true
+end
+
+function M.setRaceFuel(fuelId, showToast)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.fuelId = raceFuel.sanitizeFuelId(fuelId, ctx.baseline)
+  if raceFuel.isStageFuel(ctx.fuelId, ctx.baseline) then
+    ctx.fuelQuality = "clean"
+  end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.setWearConfig(ctx.wearState, {}, ctx.device, ctx.baseline, fp)
+  local msg = isTr()
+    and string.format("Yakıt: %s (%s)", fp.label, fp.rating)
+    or string.format("Fuel: %s (%s)", fp.label, fp.rating)
+  return applyContextConfig(ctx, ctx.activeConfig, true, showToast ~= false, msg, "vehicle.universalEcu.fuel", "fuelPumpFilling")
+end
+
+function M.setFuelQuality(qualityId, showToast)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.fuelQuality = raceFuel.sanitizeQualityId(qualityId)
+  if ctx.fuelQuality ~= "clean" and raceFuel.isStageFuel(ctx.fuelId, ctx.baseline) then
+    ctx.fuelId = raceFuel.defaultFuelId(ctx.baseline)
+  end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.setWearConfig(ctx.wearState, {}, ctx.device, ctx.baseline, fp)
+  local qLabelsTr = { clean = "TEMİZ", aged = "BAYAT", contaminated = "KİRLİ / TORTULU", water_mixed = "SULU YAKIT" }
+  local msg = nil
+  if showToast ~= false then
+    msg = isTr()
+      and ("Yakıt Saflığı: " .. (qLabelsTr[ctx.fuelQuality] or string.upper(ctx.fuelQuality)))
+      or ("Fuel Purity: " .. string.upper(ctx.fuelQuality))
+  end
+  return applyContextConfig(ctx, ctx.activeConfig, true, showToast ~= false, msg, "vehicle.universalEcu.fuel", "fuelPumpFilling")
+end
+
+function M.clearDegradedFuel()
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  ctx.fuelId = raceFuel.defaultFuelId(ctx.baseline)
+  ctx.fuelQuality = "clean"
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.setWearConfig(ctx.wearState, {}, ctx.device, ctx.baseline, fp)
+  local msg = isTr()
+    and ("Yakıt Temizlendi: " .. fp.rating .. " (TEMİZ)")
+    or ("Fuel Reset: Clean " .. fp.rating)
+  return applyContextConfig(ctx, ctx.activeConfig, true, true, msg, "vehicle.universalEcu.fuel", "fuelPumpFilling")
+end
+
+function M.setWearConfig(rawCfg, toastMsg)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.setWearConfig(ctx.wearState, rawCfg, ctx.device, ctx.baseline, fp)
+  notifyGESaveProfile(ctx, true)
+  local msg = (type(toastMsg) == "string" and toastMsg ~= "") and toastMsg or nil
+  if not msg and type(rawCfg) == "table" then
+    if rawCfg.wearRateMode then
+      local wrTr = { off = "KAPALI", realistic = "GERÇEK 1x", fast = "HIZLI 5x", extreme = "DEMO 20x" }
+      local modeKey = tostring(ctx.wearState.wearRateMode)
+      msg = isTr()
+        and ("Yıpranma Hızı: " .. (wrTr[modeKey] or string.upper(modeKey)))
+        or ("Wear Simulation: " .. string.upper(modeKey))
+    elseif rawCfg.oilGrade then
+      msg = isTr()
+        and ("Motor Yağı: " .. string.upper(tostring(ctx.wearState.oilGrade)))
+        or ("Engine Oil Grade: " .. string.upper(tostring(ctx.wearState.oilGrade)))
+    end
+  end
+  notify(msg, "vehicle.universalEcu.wear", "engine", 3)
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return true
+end
+
+function M.changeOil()
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.changeOil(ctx.wearState, ctx.device, ctx.baseline, fp)
+  notifyGESaveProfile(ctx, true)
+  notify(
+    isTr() and "Bakım: Motor Yağı & Filtre Yenilendi (%100)" or "Engine Service: Fresh Oil & Filter (100%)",
+    "vehicle.universalEcu.wear",
+    "engine",
+    3
+  )
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return true
+end
+
+function M.serviceIgnition()
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.serviceIgnition(ctx.wearState, ctx.device, ctx.baseline, fp)
+  notifyGESaveProfile(ctx, true)
+  notify(
+    isTr() and "Bakım: Bujiler & Enjektörler Temizlendi" or "Engine Service: Spark Plugs & Injectors Cleaned",
+    "vehicle.universalEcu.wear",
+    "engine",
+    3
+  )
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return true
+end
+
+function M.serviceRingsAndSeals()
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.serviceRingsAndSeals(ctx.wearState, ctx.device, ctx.baseline, fp)
+  notifyGESaveProfile(ctx, true)
+  notify(
+    isTr() and "Bakım: Segmanlar & Turbo Keçeleri Yenilendi" or "Engine Service: Piston Rings & Seals Overhauled",
+    "vehicle.universalEcu.wear",
+    "engine",
+    3
+  )
+  emitFullStateToUI()
+  emitTelemetryToUI()
+  return true
+end
+
+function M.applyWearPreset(presetId)
+  local ctx = getActiveContext()
+  if not ctx then return false end
+  if presetId == "bad_fuel_knock" then
+    ctx.fuelId = ctx.baseline.isDiesel and "diesel_low" or "pump_87"
+    ctx.fuelQuality = "contaminated"
+    local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+    wearThermals.applyConditionPreset(ctx.wearState, ctx.device, ctx.baseline, "high_mileage", fp)
+    local msg = isTr() and "Simülasyon: Düşük Oktan + Kirli Yakıt" or "Simulated: Low-Octane & Dirty Fuel"
+    applyContextConfig(ctx, ctx.activeConfig, true, true, msg, "vehicle.universalEcu.wear", "engine")
+    return true
+  end
+  if presetId == "fresh" then
+    ctx.fuelQuality = "clean"
+  end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  local ok = wearThermals.applyConditionPreset(ctx.wearState, ctx.device, ctx.baseline, presetId, fp)
+  if ok then
+    if presetId == "fresh" then
+      local msg = isTr() and "Motor Sıfırlandı (%100 Sağlıklı)" or "Engine Restored to Brand New (100%)"
+      applyContextConfig(ctx, ctx.activeConfig, true, true, msg, "vehicle.universalEcu.wear", "engine")
+    else
+      notifyGESaveProfile(ctx, true)
+      local wpTr = { high_mileage = "180 Bin km Eskimiş", oil_burner = "Yağ Yakan", neglected = "Yağsız + Yatak Vuruntusu" }
+      notify(
+        isTr() and ("Motor Durumu: " .. (wpTr[presetId] or string.upper(presetId))) or ("Wear Condition Applied: " .. string.upper(presetId)),
+        "vehicle.universalEcu.wear",
+        "engine",
+        3
+      )
+      emitFullStateToUI()
+      emitTelemetryToUI()
+    end
+  end
+  return ok
+end
+
+-- ==================== HEALTH / PROFILES APIS ====================
 
 function M.setThermalProtectionMode(mode)
   local ctx = getActiveContext()
@@ -464,6 +897,13 @@ function M.setThermalProtectionMode(mode)
   ctx.activeConfig.thermalProtectionMode = mode
   ctx.customConfig.thermalProtectionMode = mode
   notifyGESaveProfile(ctx, true)
+  local labelsTr = { strict = "SIKI", balanced = "DENGELİ", off = "KAPALI (YARIŞ)" }
+  notify(
+    isTr() and ("Termal Koruma: " .. (labelsTr[mode] or string.upper(mode))) or ("Thermal Protection: " .. string.upper(mode)),
+    "vehicle.universalEcu.thermal",
+    "coolantTemp",
+    3
+  )
   emitFullStateToUI()
   return true
 end
@@ -471,13 +911,13 @@ end
 function M.serviceEngine()
   local ctx = getActiveContext()
   if not ctx then return false end
-  wearThermals.serviceEngine(ctx.wearState, ctx.device)
-  notifyGESaveProfile(ctx, true)
-  if guihooks and guihooks.message then
-    guihooks.message("ECU: Engine serviced (Wear reset to 0%)", 3, "vehicle.universalEcu.service")
-  end
-  emitFullStateToUI()
-  emitTelemetryToUI()
+  ctx.fuelQuality = "clean"
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  wearThermals.serviceEngine(ctx.wearState, ctx.device, ctx.baseline, fp)
+  local msg = isTr()
+    and "ECU: Tam Motor Rektefiye (%100 Sağlık, Temiz Yağ & Yakıt)"
+    or "ECU: Full Engine Rebuild (Health 100%, Clean Oil & Fuel)"
+  applyContextConfig(ctx, ctx.activeConfig, true, true, msg, "vehicle.universalEcu.wear", "engine")
   return true
 end
 
@@ -487,6 +927,12 @@ function M.resetBenchmarks()
   ctx.telemetryState.stageBenchmarks = {}
   telemetry.resetSessionPeaks(ctx.telemetryState)
   notifyGESaveProfile(ctx, true)
+  notify(
+    isTr() and "Dyno: Yol performans süreleri temizlendi" or "Dyno: Road performance benchmarks cleared",
+    "vehicle.universalEcu.dyno",
+    "powerGauge05",
+    3
+  )
   emitFullStateToUI()
   return true
 end
@@ -495,9 +941,12 @@ function M.saveProfileNow()
   local ctx = getActiveContext()
   if not ctx then return false end
   notifyGESaveProfile(ctx, false)
-  if guihooks and guihooks.message then
-    guihooks.message("ECU Profile saved for " .. ctx.baseline.vehicleModel, 3, "vehicle.universalEcu.profile")
-  end
+  notify(
+    isTr() and ("ECU Profili kaydedildi: " .. string.upper(ctx.baseline.vehicleModel)) or ("ECU Profile saved: " .. string.upper(ctx.baseline.vehicleModel)),
+    "vehicle.universalEcu.profile",
+    "cogs",
+    3
+  )
   return true
 end
 
@@ -510,27 +959,52 @@ function M.resetProfileToFactory()
   freshCustom.stressTier = "custom"
   ctx.customConfig = freshCustom
   ctx.telemetryState.stageBenchmarks = {}
-  wearThermals.serviceEngine(ctx.wearState, ctx.device)
-  applyContextConfig(ctx, ctx.suite.presets.stock, true, true)
+  ctx.revCfg = advancedRevLimiter.defaultConfig(ctx.baseline)
+  ctx.valveCfg = exhaustValve.defaultConfig()
+  ctx.coldCfg = coldStart.defaultConfig()
+  ctx.fuelId = raceFuel.defaultFuelId(ctx.baseline)
+  ctx.fuelQuality = raceFuel.defaultQualityId()
+  wearThermals.serviceEngine(ctx.wearState, ctx.device, ctx.baseline, raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality))
+  local msg = isTr()
+    and ("ECU: Fabrika ayarlarına sıfırlandı (" .. string.upper(ctx.baseline.vehicleModel) .. ")")
+    or ("ECU: Factory reset complete (" .. string.upper(ctx.baseline.vehicleModel) .. ")")
+  applyContextConfig(ctx, ctx.suite.presets.stock, true, true, msg, "vehicle.universalEcu.profile", "cogs")
   if obj and obj.queueGameEngineLua then
     obj:queueGameEngineLua(string.format(
-      "if extensions.universalEcuManager then extensions.universalEcuManager.deleteProfile(%q) end",
+      "if extensions.universalEcuManager then extensions.universalEcuManager.deleteProfile(%q, true) end",
       ctx.baseline.profileKey
     ))
   end
   return true
 end
 
--- Called by GE universalEcuManager when a saved profile exists on disk for this vehicle
 function M.applySavedProfile(engineName, profileData)
   local ctx = engineContexts[engineName] or getActiveContext()
   if not ctx or type(profileData) ~= "table" then return false end
 
-  if type(profileData.wearPercent) == "number" then
-    ctx.wearState.wearPercent = min(max(profileData.wearPercent, 0), 100)
+  if type(profileData.fuelId) == "string" then
+    ctx.fuelId = raceFuel.sanitizeFuelId(profileData.fuelId, ctx.baseline)
+  end
+  if type(profileData.fuelQuality) == "string" then
+    ctx.fuelQuality = raceFuel.sanitizeQualityId(profileData.fuelQuality)
+  end
+  local fp = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+  if type(profileData.wearData) == "table" then
+    wearThermals.importPersistData(ctx.wearState, profileData.wearData, ctx.baseline, fp)
+  elseif type(profileData.wearPercent) == "number" then
+    wearThermals.importPersistData(ctx.wearState, { wearPercent = profileData.wearPercent }, ctx.baseline, fp)
   end
   if type(profileData.stageBenchmarks) == "table" then
     ctx.telemetryState.stageBenchmarks = safeDeepCopy(profileData.stageBenchmarks)
+  end
+  if type(profileData.revLimiterConfig) == "table" then
+    ctx.revCfg = advancedRevLimiter.sanitizeConfig(profileData.revLimiterConfig, ctx.baseline)
+  end
+  if type(profileData.exhaustValveConfig) == "table" then
+    ctx.valveCfg = exhaustValve.sanitizeConfig(profileData.exhaustValveConfig)
+  end
+  if type(profileData.coldStartConfig) == "table" then
+    ctx.coldCfg = coldStart.sanitizeConfig(profileData.coldStartConfig)
   end
   if type(profileData.customConfig) == "table" then
     local sanitizedCustom = calibrator.sanitizeConfig(profileData.customConfig, ctx.suite, ctx.baseline)
@@ -538,15 +1012,22 @@ function M.applySavedProfile(engineName, profileData)
     sanitizedCustom.label = "Custom"
     ctx.customConfig = sanitizedCustom
   end
+
   if type(profileData.activeConfig) == "table" then
     applyContextConfig(ctx, profileData.activeConfig, false, false)
   elseif type(profileData.activeStageId) == "string" then
     M.setStage(profileData.activeStageId, false)
+  else
+    applyContextConfig(ctx, ctx.activeConfig, false, false)
+  end
+
+  -- Apply automatic cold soak on spawn if user enabled startColdOnSpawn!
+  if ctx.coldCfg.enabled and ctx.coldCfg.startColdOnSpawn then
+    coldStart.triggerColdSoak(ctx.coldState, ctx.device, ctx.baseline, ctx.coldCfg, fp, false)
   end
   return true
 end
 
--- Expose internal context getter for automated test harness
 function M.getDebugState()
   return {
     isInitialized = isInitialized,
@@ -568,9 +1049,6 @@ local function onVehicleLoaded()
   end
 end
 
--- NOTE: In lua/vehicle/main.lua:454, extensions.hook("onReset") runs BEFORE powertrain.reset()!
--- Therefore we set pendingReapplyAfterReset = true and re-apply cleanly on the first updateGFX
--- right AFTER powertrain.reset() and controller.reset() have completed!
 local function onReset()
   pendingReapplyAfterReset = true
   runtime.resetCachedShiftPoints()
@@ -580,6 +1058,7 @@ local function onReset()
     ctx.wearState.torqueLimitCoef = 1.0
     ctx.wearState.limpRevLimitRPM = nil
     ctx.wearState.limpLatched = false
+    exhaustValve.forceRefresh(ctx.valveState)
   end
 end
 
@@ -598,31 +1077,35 @@ local function updateGFX(dt)
     return
   end
 
-  -- Re-apply active ECU tunes cleanly after vehicle reset (after powertrain.reset finished!)
   if pendingReapplyAfterReset then
     pendingReapplyAfterReset = false
     for _, ctx in pairs(engineContexts) do
-      runtime.applyConfiguration(ctx.device, ctx.baseline, ctx.activeConfig)
+      local extras = getContextExtras(ctx)
+      runtime.applyConfiguration(ctx.device, ctx.baseline, ctx.activeConfig, extras)
       ctx.currentDyno = analyzer.extractDynoSummary(ctx.device) or ctx.baseline.stockDyno
+      if ctx.coldCfg.enabled and ctx.coldCfg.startColdOnSpawn then
+        coldStart.triggerColdSoak(ctx.coldState, ctx.device, ctx.baseline, ctx.coldCfg, extras.fuelProfile, false)
+      end
     end
     emitFullStateToUI()
   end
 
-  -- Update all engines (telemetry BEFORE powertrain.updateGFX so spentEnergy is captured cleanly!)
   for _, ctx in pairs(engineContexts) do
-    telemetry.updateGFX(ctx.telemetryState, ctx.device, ctx.baseline, ctx.activeConfig, dt)
-    wearThermals.updateGFX(ctx.wearState, ctx.device, ctx.baseline, ctx.activeConfig, dt)
-    runtime.updateRuntimeGFX(ctx.device, ctx.baseline, ctx.activeConfig, ctx.wearState, ctx.wearState, dt)
+    local fuelProfile = raceFuel.getFuelProfile(ctx.fuelId, ctx.baseline, ctx.fuelQuality)
+    telemetry.updateGFX(ctx.telemetryState, ctx.device, ctx.baseline, ctx.activeConfig, dt, fuelProfile, ctx.coldState)
+    coldStart.updateGFX(ctx.coldState, ctx.device, ctx.baseline, ctx.coldCfg, fuelProfile, dt)
+    exhaustValve.updateGFX(ctx.valveState, ctx.device, ctx.baseline, ctx.valveCfg, ctx.activeConfig.stageId, ctx.coldState.barkFrac, dt)
+    advancedRevLimiter.updateGFX(ctx.revState, ctx.device, ctx.baseline, ctx.revCfg, ctx.valveState.valveOpenFrac, fuelProfile, dt)
+    wearThermals.updateGFX(ctx.wearState, ctx.device, ctx.baseline, ctx.activeConfig, dt, fuelProfile)
+    runtime.updateRuntimeGFX(ctx.device, ctx.baseline, ctx.activeConfig, ctx.wearState, ctx.wearState, ctx.coldState, ctx.valveState, fuelProfile, dt)
   end
 
-  -- Throttled UI telemetry push (~16 Hz)
   telemetrySendTimer = telemetrySendTimer + dt
   if telemetrySendTimer >= TELEMETRY_INTERVAL then
     telemetrySendTimer = 0
     emitTelemetryToUI()
   end
 
-  -- Periodic wear persistence (only if measurable wear occurred)
   profileWearSaveTimer = profileWearSaveTimer + dt
   if profileWearSaveTimer >= PROFILE_WEAR_SAVE_INTERVAL then
     profileWearSaveTimer = 0

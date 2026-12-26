@@ -1,9 +1,13 @@
--- Universal ECU Tuning System - Real Powertrain Runtime Applier
+-- Universal ECU Tuning System v1.0 - Real Powertrain Runtime Applier
 -- Modifies REAL BeamNG.drive v0.40+ combustionEngine, turbocharger, supercharger,
--- rev limiter, throttle body/pedal map, fuel burn efficiency table, and shift points.
--- Zero fake multipliers or cosmetic-only UI numbers.
+-- advanced rev limiter, exhaust valve flow/audio, race fuel stoichiometry/octane,
+-- cold-start friction/enrichment/guard, throttle pedal map, and shift points.
 
 local M = {}
+
+local advancedRevLimiter = require("universalEcu/advancedRevLimiter")
+local exhaustValve = require("universalEcu/exhaustValve")
+local raceFuel = require("universalEcu/raceFuel")
 
 local floor = math.floor
 local max = math.max
@@ -35,46 +39,6 @@ local function safeDeepCopy(orig)
   return copy
 end
 
--- Exact BeamNG v0.40 rev limiter functions (matching combustionEngine.lua lines 660-702)
-local function revLimiterSoftMethod(device, engineAV, throttle, dt)
-  local limiterAV = min(device.revLimiterAV, device.tempRevLimiterAV)
-  local correctedThrottle = -throttle * min(max(engineAV - limiterAV, 0), device.revLimiterMaxAVOvershoot) * device.invRevLimiterRange + throttle
-  if device.isTempRevLimiterActive and correctedThrottle < throttle and device.setExhaustGainMufflingOffsetRevLimiter then
-    device:setExhaustGainMufflingOffsetRevLimiter(-0.1, 2)
-  end
-  return correctedThrottle
-end
-
-local function revLimiterTimeMethod(device, engineAV, throttle, dt)
-  local limiterAV = min(device.revLimiterAV, device.tempRevLimiterAV)
-  if device.revLimiterActive then
-    device.revLimiterActiveTimer = device.revLimiterActiveTimer - dt
-    local revLimiterAVThreshold = min(limiterAV - device.revLimiterMaxAVDrop, limiterAV)
-    device.revLimiterActive = device.revLimiterActiveTimer > 0 and engineAV > revLimiterAVThreshold
-    device.revLimiterWasActiveTimer = 0
-    return 0
-  end
-  if engineAV > limiterAV and not device.revLimiterActive then
-    device.revLimiterActiveTimer = device.revLimiterCutTime
-    device.revLimiterActive = true
-    device.revLimiterWasActiveTimer = 0
-    return 0
-  end
-  return throttle
-end
-
-local function revLimiterRPMDropMethod(device, engineAV, throttle, dt)
-  local limiterAV = min(device.revLimiterAV, device.tempRevLimiterAV)
-  if device.revLimiterActive or engineAV > limiterAV then
-    local revLimiterAVThreshold = min(limiterAV - device.revLimiterAVDrop, limiterAV)
-    device.revLimiterActive = engineAV > revLimiterAVThreshold
-    device.revLimiterWasActiveTimer = 0
-    return 0
-  end
-  return throttle
-end
-
--- Smooth 3-band RPM torque multiplier (Low / Mid / High) with smoothstep blending
 local function smoothstep(edge0, edge1, x)
   local t = clampVal((x - edge0) / max(edge1 - edge0, 1e-6), 0, 1)
   return t * t * (3 - 2 * t)
@@ -83,7 +47,6 @@ end
 local function evalBandMultiplier(rpm, idleRPM, maxRPM, lowMult, midMult, highMult, globalMult)
   local span = max(maxRPM - idleRPM, 500)
   local norm = clampVal((rpm - idleRPM) / span, 0, 1)
-  -- Blend low (0..0.35) -> mid (0.35..0.72) -> high (0.72..1.0)
   local m
   if norm <= 0.50 then
     local w = smoothstep(0.10, 0.50, norm)
@@ -95,19 +58,21 @@ local function evalBandMultiplier(rpm, idleRPM, maxRPM, lowMult, midMult, highMu
   return m * globalMult
 end
 
--- Build real modified device.torqueCurve (0-based integer RPM keys) with proper redline extension!
--- Remember combustionEngine.lua:2009-2030: stock curve drops to 0 right past stock maxRPM,
--- so when raising revLimiterRPM we MUST extrapolate smoothly with natural high-RPM VE falloff
--- and place the redline drop-off AFTER the new revLimiterRPM!
-local function buildTunedTorqueCurve(baseline, cfg)
+-- Build real modified device.torqueCurve (0-based integer RPM keys) with redline extension,
+-- Race Fuel torque/timing scaling, and Exhaust Valve backpressure/flow factor!
+local function buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg)
   local baseCurve = baseline.baseTorqueCurve
   local idleRPM = baseline.idleRPM
   local stockMaxRPM = baseline.maxRPM
   local targetMaxRPM = max(floor(cfg.revLimiterRPM or stockMaxRPM), idleRPM + 500)
   local dropRange = clampVal(baseline.redlineTorqueDropOffRange or 500, 100, targetMaxRPM)
 
-  local isStock = (cfg.stageId == "stock")
-  if isStock then
+  local fuelTorqueMult = raceFuel.getTorqueMultiplier(fuelProfile, baseline)
+  local valveFlowMult = exhaustValve.getFlowMultiplier(valveCfg)
+  local extraMult = fuelTorqueMult * valveFlowMult
+
+  local isPureStock = (cfg.stageId == "stock") and (abs(extraMult - 1.0) < 0.0005) and (targetMaxRPM == stockMaxRPM)
+  if isPureStock then
     return safeDeepCopy(baseCurve), max(baseline.baseMaxCurveKey, stockMaxRPM + dropRange * 2)
   end
 
@@ -119,14 +84,12 @@ local function buildTunedTorqueCurve(baseline, cfg)
   local newCurve = {}
   local stallCutoff = floor(idleRPM * 0.3)
 
-  -- Sample clean slope near top of usable stock band (85%..98% stockMaxRPM) for realistic high-RPM extension
   local refRpmA = max(floor(stockMaxRPM * 0.85), idleRPM + 200)
   local refRpmB = max(floor(stockMaxRPM * 0.97), refRpmA + 100)
   local tqA = baseCurve[refRpmA] or 0
   local tqB = baseCurve[refRpmB] or tqA
-  -- Natural VE rolloff slope (never rises uncontrollably past stock redline)
   local rawSlope = (tqB - tqA) / max(refRpmB - refRpmA, 1)
-  local extSlope = min(rawSlope, -tqB * 0.00018) -- gentle natural breathing rolloff
+  local extSlope = min(rawSlope, -tqB * 0.00018)
   local minFloorRatio = baseline.isDiesel and 0.55 or 0.68
 
   local stockSafeEnd = floor(stockMaxRPM * 0.98)
@@ -140,23 +103,26 @@ local function buildTunedTorqueCurve(baseline, cfg)
       if rpm <= stockSafeEnd then
         baseTq = baseCurve[rpm] or 0
       else
-        -- Smooth volumetric breathing continuation up to new redline
         local extraRPM = rpm - stockSafeEnd
         local anchor = baseCurve[stockSafeEnd] or tqB
         local extrapolated = anchor + extSlope * extraRPM
         baseTq = max(extrapolated, anchor * minFloorRatio)
       end
 
-      -- Keep idle stability clean: ramp tuning gain smoothly from idleRPM*0.9 to idleRPM*1.35
+      -- Keep idle stability clean while applying stage + fuel + exhaust valve flow smoothly above idle
       local idleBlend = smoothstep(idleRPM * 0.9, idleRPM * 1.35, rpm)
-      local mult = 1.0 + (evalBandMultiplier(rpm, idleRPM, targetMaxRPM, lowMult, midMult, highMult, globalMult) - 1.0) * idleBlend
+      -- Exhaust backpressure mainly affects mid-to-high RPM breathing
+      local highRpmWeight = smoothstep(idleRPM * 1.2, targetMaxRPM * 0.75, rpm)
+      local localValveMult = 1.0 + (valveFlowMult - 1.0) * highRpmWeight
+      local bandMult = evalBandMultiplier(rpm, idleRPM, targetMaxRPM, lowMult, midMult, highMult, globalMult)
+      local combined = bandMult * fuelTorqueMult * localValveMult
+      local mult = 1.0 + (combined - 1.0) * idleBlend
       local tunedTq = max(baseTq * mult, 0)
       newCurve[rpm] = tunedTq
       lastTunedTorque = tunedTq
     end
   end
 
-  -- Graceful natural redline drop-off past targetMaxRPM (identical to combustionEngine.lua:2020-2022)
   local dropHalf = floor(targetMaxRPM + dropRange * 0.5)
   local dropFull = floor(targetMaxRPM + dropRange)
   local dropZero = floor(targetMaxRPM + dropRange * 2)
@@ -179,14 +145,18 @@ local function buildTunedTorqueCurve(baseline, cfg)
   return newCurve, dropZero
 end
 
--- Build real tuned turbocharger jbeam table and initialize BeamNG's turbocharger subsystem
-local function applyTurbochargerTune(device, baseline, cfg)
+-- Build real tuned turbocharger jbeam table with Race Fuel boost headroom & Exhaust Valve spool flow
+local function applyTurbochargerTune(device, baseline, cfg, fuelProfile, valveCfg)
   if not baseline.hasTurbo or not baseline.turbo or not device.turbocharger or not device.turbocharger.init then
     return
   end
 
   local tBase = baseline.turbo
-  if cfg.stageId == "stock" then
+  local fuelBoostBonus = (fuelProfile and fuelProfile.boostBonusPSI) or 0
+  local valveFlowMult = exhaustValve.getFlowMultiplier(valveCfg)
+  local effectiveFuelBonus = (cfg.stageId == "stock") and (fuelBoostBonus * 0.45) or fuelBoostBonus
+
+  if cfg.stageId == "stock" and abs(effectiveFuelBonus) < 0.05 and abs(valveFlowMult - 1.0) < 0.002 then
     local restored = safeDeepCopy(tBase.baseJbeam)
     device.turbocharger.init(device, restored)
     if device.turbocharger.setWastegateOffset then
@@ -196,12 +166,12 @@ local function applyTurbochargerTune(device, baseline, cfg)
   end
 
   local tuned = safeDeepCopy(tBase.baseJbeam)
-  local targetPSI = max(cfg.turboTargetPSI or tBase.stockTargetPSI, 1.5)
+  local baseTarget = (cfg.stageId == "stock") and tBase.stockTargetPSI or (cfg.turboTargetPSI or tBase.stockTargetPSI)
+  local targetPSI = max(baseTarget + effectiveFuelBonus, 1.5)
   local stockPSI = max(tBase.stockTargetPSI, 1.0)
   local boostRatio = targetPSI / stockPSI
-  local spoolGain = clampVal((cfg.turboSpoolGainPct or 100) * 0.01, 0.75, 1.75)
+  local spoolGain = clampVal(((cfg.stageId == "stock") and 100 or (cfg.turboSpoolGainPct or 100)) * 0.01, 0.75, 1.75)
 
-  -- 1) Per-gear wastegateStart & wastegateLimit tables (native BeamNG turbocharger.lua feature!)
   local maxGear = clampVal(baseline.maxGearIndex or 6, 1, 18)
   local wgStartTable = {}
   local wgLimitTable = {}
@@ -210,7 +180,7 @@ local function applyTurbochargerTune(device, baseline, cfg)
 
   for g = 1, maxGear do
     local gearPct = 100
-    if cfg.gearBoostEnabled and type(cfg.gearBoostPct) == "table" then
+    if cfg.stageId ~= "stock" and cfg.gearBoostEnabled and type(cfg.gearBoostPct) == "table" then
       gearPct = clampVal(tonumber(cfg.gearBoostPct[g]) or 100, 35, 115)
     end
     local gearTarget = max(targetPSI * (gearPct * 0.01), 1.5)
@@ -220,18 +190,14 @@ local function applyTurbochargerTune(device, baseline, cfg)
       highestTarget = gearTarget
     end
   end
-  -- Ensure turbocharger.lua's maxWastegateStart/Limit & getTorqueCoefs reflect true peak boost
-  -- even when the user lowers overdrive gear boost below an intermediate gear.
   wgStartTable[maxGear + 1] = max(highestTarget - wgWindow * 0.5, 1.0)
   wgLimitTable[maxGear + 1] = highestTarget + wgWindow * 0.5
   tuned.wastegateStart = wgStartTable
   tuned.wastegateLimit = wgLimitTable
 
-  -- 2) Scale compressor map ceiling ONLY when target boost exceeds stock pressurePSI map ceiling
-  --    (simulating upgraded wastegate actuator / compressor wheel porting on Stage 2/3/Custom)
   local neededMapPSI = highestTarget * 1.16
   if neededMapPSI > tBase.maxMapPSI and type(tuned.pressurePSI) == "table" then
-    local mapScale = clampVal(neededMapPSI / max(tBase.maxMapPSI, 1), 1.0, 2.1)
+    local mapScale = clampVal(neededMapPSI / max(tBase.maxMapPSI, 1), 1.0, 2.25)
     for i = 1, #tuned.pressurePSI do
       local pt = tuned.pressurePSI[i]
       if type(pt) == "table" and type(pt[2]) == "number" and pt[2] > 0 then
@@ -240,18 +206,15 @@ local function applyTurbochargerTune(device, baseline, cfg)
     end
   end
 
-  -- 3) Ensure turbine exhaust power can physically reach the new boost target + spool response
-  --    (turbocharger.lua: curTurboAV equilibrium = sqrt((0.9*engRatio*exhaustCurve*maxExhaustPower - friction)/backPressure))
   local exhaustBoostCompensation = boostRatio > 1.0 and (1.0 + (boostRatio - 1.0) * 0.45) or 1.0
-  local spoolPowerScale = clampVal(exhaustBoostCompensation * (0.75 + 0.25 * spoolGain), 0.75, 2.25)
+  local valveSpoolFactor = 1.0 + (valveFlowMult - 1.0) * 1.8 -- open straight-pipe frees turbine spool slightly
+  local spoolPowerScale = clampVal(exhaustBoostCompensation * (0.75 + 0.25 * spoolGain) * valveSpoolFactor, 0.72, 2.35)
   tuned.maxExhaustPower = (tBase.maxExhaustPower or 100) * spoolPowerScale
 
-  -- Slightly reduce effective turbine lag / boost smoothing lag with higher spool gain
   local inertiaScale = clampVal(1.0 / (0.65 + 0.35 * spoolGain), 0.58, 1.35)
   tuned.inertia = max((tBase.inertia or 0.25) * inertiaScale, 0.03)
   tuned.pressureRatePSI = max((tBase.pressureRatePSI or 30) * clampVal(spoolGain, 0.8, 1.8), 15)
 
-  -- Extend engineDef curve if rev limiter was raised past the original engineDef RPM range
   if type(tuned.engineDef) == "table" and #tuned.engineDef >= 2 then
     local lastPt = tuned.engineDef[#tuned.engineDef]
     local targetMaxRPM = cfg.revLimiterRPM or baseline.maxRPM
@@ -263,14 +226,12 @@ local function applyTurbochargerTune(device, baseline, cfg)
     end
   end
 
-  -- Re-init turbocharger cleanly (updates all curves, wastegateStart/Limit, electrics.turboBoostMax, getTorqueCoefs)
   device.turbocharger.init(device, tuned)
   if device.turbocharger.setWastegateOffset then
     device.turbocharger.setWastegateOffset(0)
   end
 end
 
--- Build real tuned supercharger jbeam table and initialize BeamNG's supercharger subsystem
 local function applySuperchargerTune(device, baseline, cfg)
   if not baseline.hasSupercharger or not baseline.supercharger or not device.supercharger or not device.supercharger.init then
     return
@@ -290,17 +251,14 @@ local function applySuperchargerTune(device, baseline, cfg)
   local pulleyMult = clampVal((cfg.scPulleyRatioPct or 100) * 0.01, 0.75, 1.75)
   tuned.gearRatio = scBase.gearRatio * pulleyMult
 
-  -- Expand blower maxRPM headroom so raised engine redline + pulley overdrive stays on the curve
   local targetMaxRPM = cfg.revLimiterRPM or baseline.maxRPM
   local requiredBlowerRPM = math.ceil(targetMaxRPM * tuned.gearRatio * 1.08)
   tuned.maxRPM = max(scBase.maxBlowerRPM * max(pulleyMult, 1.0), requiredBlowerRPM)
 
-  -- Realistic slight parasitic crank loss increase when overdriving a blower hard
   if pulleyMult > 1.0 then
     tuned.crankLossPer1kRPM = scBase.crankLossPer1kRPM * (1.0 + (pulleyMult - 1.0) * 0.25)
   end
 
-  -- Sharper boost controller throttle-to-boost curve on higher throttle response
   if type(tuned.boostController) == "table" and (cfg.throttleResponsePct or 100) > 105 then
     local respBoost = clampVal(((cfg.throttleResponsePct or 100) - 100) * 0.0025, 0, 0.25)
     for i = 1, #tuned.boostController do
@@ -317,8 +275,8 @@ local function applySuperchargerTune(device, baseline, cfg)
   end
 end
 
--- Configure real combustionEngine rev limiter (RPM, type, physical headroom)
-local function applyRevLimiter(device, baseline, cfg)
+-- Configure real combustionEngine rev limiter + install Advanced Rev Limiter sound/cut profile
+local function applyRevLimiter(device, baseline, cfg, revCfg, revState)
   local targetRPM = floor(cfg.revLimiterRPM or baseline.maxRPM)
   local targetAV = targetRPM * RPM_TO_AV
 
@@ -326,50 +284,27 @@ local function applyRevLimiter(device, baseline, cfg)
   device.maxAV = targetAV
   device.revLimiterRPM = targetRPM
   device.revLimiterAV = targetAV
+  device.hasRevLimiter = true
 
   if cfg.stageId == "stock" then
-    device.hasRevLimiter = baseline.hasRevLimiter
-    device.revLimiterType = baseline.revLimiterType
-    device.revLimiterCutTime = baseline.revLimiterCutTime
-    device.revLimiterAVDrop = baseline.revLimiterAVDrop
-    device.revLimiterMaxAVDrop = baseline.revLimiterMaxAVDrop
-    device.revLimiterMaxAVOvershoot = baseline.revLimiterMaxAVOvershoot
     device.maxPhysicalAV = baseline.maxPhysicalRPM * RPM_TO_AV
-    if baseline.originalApplyRevLimiter then
-      device.applyRevLimiter = baseline.originalApplyRevLimiter
-    end
   else
-    device.hasRevLimiter = true
-    local rType = cfg.revLimiterType or baseline.revLimiterType or "rpmDrop"
-    device.revLimiterType = rType
-
-    -- Keep realistic physical overrev ceiling (slightly raised only when rev limiter is raised,
-    -- still allowing real catastrophic overrev damage on bad downshifts!)
     local minPhysicalRPM = targetRPM + (baseline.isDiesel and 250 or 450)
     device.maxPhysicalAV = max(baseline.maxPhysicalRPM, minPhysicalRPM) * RPM_TO_AV
+  end
 
-    if rType == "soft" then
-      device.revLimiterMaxAVOvershoot = (baseline.isDiesel and 80 or 60) * RPM_TO_AV
-      device.revLimiterMaxAV = targetAV + device.revLimiterMaxAVOvershoot
-      device.invRevLimiterRange = 1 / max(device.revLimiterMaxAVOvershoot, 0.1)
-      device.applyRevLimiter = revLimiterSoftMethod
-    elseif rType == "timeBased" then
-      -- Snappy race ignition-cut bounce
-      device.revLimiterCutTime = cfg.stageId == "stage3" and 0.075 or 0.10
-      device.revLimiterMaxAVDrop = 320 * RPM_TO_AV
-      device.revLimiterActiveTimer = 0
-      device.applyRevLimiter = revLimiterTimeMethod
-    else
-      device.revLimiterAVDrop = max(targetRPM * 0.025, 140) * RPM_TO_AV
-      device.applyRevLimiter = revLimiterRPMDropMethod
-    end
+  if revCfg and revState then
+    advancedRevLimiter.install(device, baseline, revCfg, revState)
+  elseif cfg.stageId == "stock" and baseline.originalApplyRevLimiter then
+    device.hasRevLimiter = baseline.hasRevLimiter
+    device.revLimiterType = baseline.revLimiterType
+    device.applyRevLimiter = baseline.originalApplyRevLimiter
   end
 
   if device.resetTempRevLimiter then
     device:resetTempRevLimiter()
   end
 
-  -- Sync powertrain.engineData so sounds/UI match new redline
   if powertrain and type(powertrain.engineData) == "table" then
     for _, ed in ipairs(powertrain.engineData) do
       if type(ed) == "table" then
@@ -380,7 +315,6 @@ local function applyRevLimiter(device, baseline, cfg)
   end
 end
 
--- Update vehicleController automatic/DCT shift points proportionally so auto gearboxes rev out cleanly
 local savedShiftPoints = nil
 
 local function syncTransmissionShiftPoints(baseline, targetMaxRPM)
@@ -392,9 +326,7 @@ local function syncTransmissionShiftPoints(baseline, targetMaxRPM)
       return
     end
     local fn = controller.mainController.updateGFX
-    if type(fn) ~= "function" then
-      return
-    end
+    if type(fn) ~= "function" then return end
     local shiftPointsRef = nil
     local controlLogicRef = nil
     local idx = 1
@@ -406,7 +338,6 @@ local function syncTransmissionShiftPoints(baseline, targetMaxRPM)
       end
       idx = idx + 1
     end
-    -- Also check sendShiftPointDebugData or init for shiftPoints table
     local fn2 = controller.mainController.vehicleActivated or controller.mainController.reset
     if type(fn2) == "function" then
       local i2 = 1
@@ -458,48 +389,58 @@ function M.resetCachedShiftPoints()
   savedShiftPoints = nil
 end
 
--- Apply realistic fuel consumption map (device.invBurnEfficiencyTable, indexed 0..100 load)
-local function applyFuelMap(device, baseline, cfg)
+-- Apply realistic fuel consumption map (invBurnEfficiencyTable) including Race Fuel volumetric density!
+local function applyFuelMap(device, baseline, cfg, fuelProfile)
   if type(device.invBurnEfficiencyTable) ~= "table" then
     return
   end
-  if cfg.stageId == "stock" then
-    for loadIdx, baseInvEff in pairs(baseline.baseInvBurnEfficiencyTable) do
-      device.invBurnEfficiencyTable[loadIdx] = baseInvEff
-    end
-    return
-  end
-
-  local enrichFrac = (cfg.fuelEnrichmentPct or 0) * 0.01
+  local fuelBurnMult = (fuelProfile and fuelProfile.burnRateMult) or 1.0
+  local enrichFrac = (cfg.stageId == "stock") and 0 or ((cfg.fuelEnrichmentPct or 0) * 0.01)
   local stageId = cfg.stageId
 
   for loadIdx, baseInvEff in pairs(baseline.baseInvBurnEfficiencyTable) do
     if type(loadIdx) == "number" and type(baseInvEff) == "number" then
       local mult = 1.0
       if stageId == "stage1" then
-        -- Stage 1: lean-cruise optimization in 15..55% load (-4% fuel burn), slight enrichment above 70% (+6..10%)
         if loadIdx >= 15 and loadIdx <= 55 then
           mult = 0.96
         elseif loadIdx > 65 then
           local w = (loadIdx - 65) / 35
           mult = 1.0 + w * max(enrichFrac, 0.06)
         end
-      else
-        -- Stage 2 / Stage 3 / Custom: progressive high-load fueling enrichment (or user lean bias)
+      elseif stageId ~= "stock" then
         local lowLoadFactor = enrichFrac > 0 and (enrichFrac * 0.25) or (enrichFrac * 0.70)
         local w = smoothstep(35, 95, loadIdx)
         mult = 1.0 + lowLoadFactor + w * (enrichFrac - lowLoadFactor)
       end
-      device.invBurnEfficiencyTable[loadIdx] = baseInvEff * clampVal(mult, 0.80, 1.65)
+      device.invBurnEfficiencyTable[loadIdx] = baseInvEff * clampVal(mult * fuelBurnMult, 0.78, 2.35)
     end
   end
 end
 
--- Apply throttle actuator slew rate & exhaust burble / afterfire tuning
-local function applyThrottleAndAfterfire(device, baseline, cfg)
+local function computeBaseAfterfireCoefs(baseline, cfg, fuelProfile)
+  if baseline.isDiesel then
+    return 0, 0
+  end
+  local flameBoost = (fuelProfile and fuelProfile.flameBoost) or 1.0
+  if cfg.stageId == "stock" then
+    return baseline.instantAfterFireCoef * flameBoost, baseline.sustainedAfterFireCoef * flameBoost
+  end
+  local lvl = cfg.afterfireLevel or 0
+  if lvl <= 0 then
+    return baseline.instantAfterFireCoef * flameBoost, baseline.sustainedAfterFireCoef * flameBoost
+  elseif lvl == 1 then
+    return max(baseline.instantAfterFireCoef * 1.25, 0.35) * flameBoost, max(baseline.sustainedAfterFireCoef * 1.15, 0.20) * flameBoost
+  elseif lvl == 2 then
+    return max(baseline.instantAfterFireCoef * 1.65, 0.70) * flameBoost, max(baseline.sustainedAfterFireCoef * 1.50, 0.45) * flameBoost
+  else
+    return max(baseline.instantAfterFireCoef * 2.20, 1.15) * flameBoost, max(baseline.sustainedAfterFireCoef * 2.00, 0.85) * flameBoost
+  end
+end
+
+local function applyThrottleAndAfterfire(device, baseline, cfg, fuelProfile)
   local respMult = clampVal((cfg.throttleResponsePct or 100) * 0.01, 0.65, 2.25)
 
-  -- Tune real throttle body smoother rates (filters.lua: [false] = inRate, [true] = outRate)
   if type(device.throttleSmoother) == "table" then
     if cfg.stageId == "stock" then
       device.throttleSmoother[false] = baseline.throttleInRate
@@ -512,64 +453,49 @@ local function applyThrottleAndAfterfire(device, baseline, cfg)
     end
   end
 
-  -- Realistic exhaust afterfire / overrun burble (petrol only; diesels stay at 0!)
-  if cfg.stageId == "stock" or baseline.isDiesel then
-    device.instantAfterFireCoef = baseline.instantAfterFireCoef
-    device.sustainedAfterFireCoef = baseline.sustainedAfterFireCoef
-  else
-    local lvl = cfg.afterfireLevel or 0
-    if lvl <= 0 then
-      device.instantAfterFireCoef = baseline.instantAfterFireCoef
-      device.sustainedAfterFireCoef = baseline.sustainedAfterFireCoef
-    elseif lvl == 1 then
-      device.instantAfterFireCoef = max(baseline.instantAfterFireCoef * 1.25, 0.35)
-      device.sustainedAfterFireCoef = max(baseline.sustainedAfterFireCoef * 1.15, 0.20)
-    elseif lvl == 2 then
-      device.instantAfterFireCoef = max(baseline.instantAfterFireCoef * 1.65, 0.70)
-      device.sustainedAfterFireCoef = max(baseline.sustainedAfterFireCoef * 1.50, 0.45)
-    else
-      device.instantAfterFireCoef = max(baseline.instantAfterFireCoef * 2.20, 1.15)
-      device.sustainedAfterFireCoef = max(baseline.sustainedAfterFireCoef * 2.00, 0.85)
-    end
-  end
+  local instAf, sustAf = computeBaseAfterfireCoefs(baseline, cfg, fuelProfile)
+  device.instantAfterFireCoef = instAf
+  device.sustainedAfterFireCoef = sustAf
 end
 
--- Master Apply Function: applies a full ECU configuration to real BeamNG powertrain devices
-function M.applyConfiguration(device, baseline, cfg)
+-- Master Apply Function: applies full Stage/Custom + Race Fuel + Exhaust Valve + Advanced Rev Limiter
+function M.applyConfiguration(device, baseline, cfg, extras)
   if not device or not baseline or not cfg then
     return false
   end
+  extras = extras or {}
+  local fuelProfile = extras.fuelProfile or raceFuel.getFuelProfile(nil, baseline)
+  local valveCfg = extras.valveCfg or exhaustValve.defaultConfig()
+  local revCfg = extras.revCfg
+  local revState = extras.revState
 
   -- 1) Update rev limiter & maxRPM FIRST (turbocharger.init & supercharger.init read device.maxRPM!)
-  applyRevLimiter(device, baseline, cfg)
+  applyRevLimiter(device, baseline, cfg, revCfg, revState)
 
-  -- 2) Rebuild real engine torque curve with redline extension
-  local newTorqueCurve, maxKey = buildTunedTorqueCurve(baseline, cfg)
+  -- 2) Rebuild real engine torque curve with redline extension + Race Fuel + Exhaust Valve flow
+  local newTorqueCurve, maxKey = buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg)
   device.torqueCurve = newTorqueCurve
   device.maxAvailableRPM = max(baseline.maxAvailableRPM, maxKey)
   device.idleTorque = device.torqueCurve[floor(device.idleRPM or baseline.idleRPM)] or 0
 
-  -- 3) Apply realistic mechanical torque rating stabilization margin (NEVER unlimited!)
+  -- 3) Apply realistic mechanical torque rating stabilization margin + octane knock margin
   if baseline.hasTorqueRating then
-    if cfg.stageId == "stock" then
-      device.maxTorqueRating = baseline.maxTorqueRating
-    else
-      local marginScale = clampVal(cfg.mechanicalMarginScale or 1.05, 0.95, 1.15)
-      device.maxTorqueRating = baseline.maxTorqueRating * marginScale
-    end
+    local baseMargin = (cfg.stageId == "stock") and 1.00 or clampVal(cfg.mechanicalMarginScale or 1.05, 0.95, 1.15)
+    local fuelBonus = (fuelProfile and fuelProfile.mechMarginBonus) or 0
+    device.maxTorqueRating = baseline.maxTorqueRating * clampVal(baseMargin + fuelBonus, 0.90, 1.25)
   end
 
-  -- 4) Re-initialize real turbocharger & supercharger with tuned boost/spool/per-gear wastegate
-  applyTurbochargerTune(device, baseline, cfg)
+  -- 4) Re-initialize real turbocharger & supercharger
+  applyTurbochargerTune(device, baseline, cfg, fuelProfile, valveCfg)
   applySuperchargerTune(device, baseline, cfg)
 
-  -- 5) Apply real fuel consumption map (invBurnEfficiencyTable)
-  applyFuelMap(device, baseline, cfg)
+  -- 5) Apply real fuel consumption map (including Race Fuel volumetric flow!)
+  applyFuelMap(device, baseline, cfg, fuelProfile)
 
-  -- 6) Apply throttle actuator dynamics & exhaust burble
-  applyThrottleAndAfterfire(device, baseline, cfg)
+  -- 6) Apply throttle actuator dynamics & baseline exhaust afterfire
+  applyThrottleAndAfterfire(device, baseline, cfg, fuelProfile)
 
-  -- 7) Recompute BeamNG's torqueData & throttle map power reference, and notify built-in TorqueCurve UI!
+  -- 7) Recompute BeamNG torqueData & throttle map power reference, and update built-in TorqueCurve UI!
   if device.getTorqueData then
     device.torqueData = device:getTorqueData()
     device.maxPower = device.torqueData.maxPower
@@ -587,7 +513,7 @@ function M.applyConfiguration(device, baseline, cfg)
 end
 
 -- Runtime per-frame update (runs inside vehicle extension updateGFX, right after controller.updateGFX)
-function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, dt)
+function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, coldState, valveState, fuelProfile, dt)
   if not device or not baseline or not cfg then
     return
   end
@@ -597,41 +523,96 @@ function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, d
     electrics.values.maxrpm = device.maxRPM
   end
 
-  -- 2) Real Electronic Drive-By-Wire Throttle Pedal Map (only when tuned and not mid-shift)
+  -- 2) Real Electronic Drive-By-Wire Throttle Pedal Map
   if cfg.stageId ~= "stock" and electrics and electrics.values then
     local respPct = cfg.throttleResponsePct or 100
     if abs(respPct - 100) >= 2 and not electrics.values.isShifting then
       local tName = device.electricsThrottleName or "throttle"
       local rawT = electrics.values[tName]
       if type(rawT) == "number" and rawT > 0.004 and rawT < 0.996 then
-        -- Monotonic gamma curve: >100% opens throttle earlier/crisper; <100% softens low-pedal sensitivity
         local gamma = clampVal(respPct * 0.01, 0.65, 2.25)
         electrics.values[tName] = clampVal(pow(rawT, 1.0 / gamma), 0, 1)
       end
     end
   end
 
-  -- 3) Real Per-Gear Supercharger Bypass Control + Thermal Protection Boost Derating
-  local boostDerateFrac = (protectionState and protectionState.boostDerateFrac) or 0 -- 0 = none, up to 1 = wastegate spring
+  -- 3) Compose Wear + Cold Start oil viscosity friction, idle roughness & fuel waste cleanly!
+  local wearFric = (wearState and wearState.frictionAddCoef) or 1.0
+  local wearDynFric = (wearState and wearState.dynamicFrictionAddCoef) or 1.0
+  local wearRough = (wearState and wearState.idleRoughnessCoef) or 1.0
+  local wearFuelWaste = (wearState and wearState.wearFuelWasteMult) or 1.0
+  local coldFric = (coldState and coldState.coldFrictionMult) or 1.0
+  local coldRough = (coldState and coldState.coldRoughnessMult) or 1.0
+  local coldFuel = (coldState and coldState.coldFuelMult) or 1.0
+
+  -- Thicker track oil (10W-60) adds authentic cold-start viscous drag when freezing cold
+  local coldFactor = (coldState and coldState.coldFactor) or 0
+  if coldFactor > 0.05 and wearState and wearState.oilGrade == "10w60" then
+    coldFric = coldFric + coldFactor * 0.06
+  elseif coldFactor > 0.05 and wearState and wearState.oilGrade == "5w40" then
+    coldFric = coldFric + coldFactor * 0.02
+  end
+
+  device.wearFrictionCoef = wearFric * coldFric
+  device.wearDynamicFrictionCoef = wearDynFric * coldFric
+  device.wearIdleAVReadErrorRangeCoef = wearRough * coldRough
+  -- combustionEngine.lua:608 resets invBurnEfficiencyCoef = 1 every frame after updateFuelUsage -> safe per-frame cold + fouled-injector trim!
+  device.invBurnEfficiencyCoef = coldFuel * wearFuelWaste
+
+  -- Compose wear/bad-fuel misfire + freezing cold stumble without clobbering native BeamNG damage misfires
+  local desiredMisfire = max((wearState and wearState.misfireChance) or 0, (coldState and coldState.coldStumbleChance) or 0)
+  if desiredMisfire > 0 then
+    device.slowIgnitionErrorChance = max(device.slowIgnitionErrorChance or 0, desiredMisfire)
+    if coldState then coldState._ecuAppliedMisfire = true end
+  elseif coldState and coldState._ecuAppliedMisfire then
+    coldState._ecuAppliedMisfire = false
+    if not device.isBroken then
+      device.slowIgnitionErrorChance = 0
+    end
+  end
+
+  -- 4) Modulate live overrun afterfire with Exhaust Valve openness (closed valve silences pops; straight-pipe opens them!)
+  if not baseline.isDiesel and valveState then
+    local instBase, sustBase = computeBaseAfterfireCoefs(baseline, cfg, fuelProfile)
+    local afMult = valveState.afterfireMult or 1.0
+    device.instantAfterFireCoef = instBase * afMult
+    device.sustainedAfterFireCoef = sustBase * afMult
+  end
+
+  -- 5) Combine Thermal Protection + Cold Engine Protection + Forced Induction Wear boost loss
+  local protBoostDerate = (protectionState and protectionState.boostDerateFrac) or 0
+  local coldBoostDerate = (coldState and coldState.coldBoostDerateFrac) or 0
+  local fiBoostLoss = (wearState and wearState.fiBoostLossFrac) or 0
+  local guardDerate = max(protBoostDerate, coldBoostDerate)
+  local boostDerateFrac = clampVal(1.0 - (1.0 - guardDerate) * (1.0 - fiBoostLoss), 0, 1.0)
   local torqueLimitCoef = (protectionState and protectionState.torqueLimitCoef) or 1.0
   local wearPowerCoef = (wearState and wearState.powerCoef) or 1.0
+  local knockRetardCoef = (wearState and wearState.knockRetardCoef) or 1.0
 
-  -- Apply turbocharger dynamic wastegate offset for thermal protection derating
   if baseline.hasTurbo and baseline.turbo and device.turbocharger and device.turbocharger.setWastegateOffset then
-    local targetPSI = cfg.stageId == "stock" and baseline.turbo.stockTargetPSI or (cfg.turboTargetPSI or baseline.turbo.stockTargetPSI)
+    local fuelBoostBonus = (fuelProfile and fuelProfile.boostBonusPSI) or 0
+    local appliedFuelBonus = (cfg.stageId == "stock") and (fuelBoostBonus * 0.45) or fuelBoostBonus
+    local baseTarget = cfg.stageId == "stock" and baseline.turbo.stockTargetPSI or (cfg.turboTargetPSI or baseline.turbo.stockTargetPSI)
+    local targetPSI = max(baseTarget + appliedFuelBonus, 1.5)
     local gear = (electrics and electrics.values and electrics.values.gearIndex) or 1
     local gearPct = 100
     if cfg.stageId ~= "stock" and cfg.gearBoostEnabled and type(cfg.gearBoostPct) == "table" then
       gearPct = clampVal(tonumber(cfg.gearBoostPct[gear]) or 100, 35, 115)
     end
     local gearTargetPSI = targetPSI * (gearPct * 0.01)
-    -- Thermal derate pulls boost smoothly down toward safe low-boost floor (45% of stock boost)
     local safeFloorPSI = max(baseline.turbo.stockTargetPSI * 0.45, 2.0)
     local boostPullPSI = -max(gearTargetPSI - safeFloorPSI, 0) * boostDerateFrac
-    device.turbocharger.setWastegateOffset(boostPullPSI)
+    -- Only write setWastegateOffset when thermal/cold/FI derate is actively pulling boost (or once on release),
+    -- so external ALS / 2-Step mods managing partial-throttle wastegate caps are never overwritten!
+    if boostPullPSI < -0.01 then
+      device.turbocharger.setWastegateOffset(boostPullPSI)
+      device._ecuWgPullActive = true
+    elseif device._ecuWgPullActive then
+      device.turbocharger.setWastegateOffset(0)
+      device._ecuWgPullActive = false
+    end
   end
 
-  -- Apply supercharger electronic bypass valve for BOTH per-gear boost AND thermal protection!
   if baseline.hasSupercharger and baseline.supercharger and device.supercharger and device.supercharger.setBypassPressure then
     if cfg.stageId == "stock" and boostDerateFrac <= 0.001 then
       device.supercharger.setBypassPressure(9999)
@@ -644,7 +625,6 @@ function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, d
       if cfg.stageId ~= "stock" and cfg.gearBoostEnabled and type(cfg.gearBoostPct) == "table" then
         local gearPct = clampVal(tonumber(cfg.gearBoostPct[gear]) or 100, 35, 115)
         if gearPct < 100 then
-          -- Scale directly from true tuned peak supercharger pressure (not oversized headroom) so low gears genuinely clamp boost!
           capPSI = min(maxAllowedPSI, peakScPSI * (gearPct * 0.01))
         end
       end
@@ -655,25 +635,32 @@ function M.updateRuntimeGFX(device, baseline, cfg, protectionState, wearState, d
     end
   end
 
-  -- 4) Real Torque Limiter (Thermal Protection Limp Mode + Wear Compression Loss)
-  -- Uses native combustionEngine.lua:753 `device.maxTorqueLimit`!
-  local combinedCoef = torqueLimitCoef * wearPowerCoef
+  -- 6) Real Torque Limiter (Thermal Limp Mode + Wear Compression Loss + Detonation Knock Retard)
+  local combinedCoef = torqueLimitCoef * wearPowerCoef * knockRetardCoef
   if combinedCoef < 0.999 then
     local peakPossibleTorque = max(device.maxTorque or baseline.stockDyno.maxTorqueNm or 200, 50)
-    -- When thermal limp is active, cap directly to safe fraction of stock torque
     if torqueLimitCoef < 0.999 then
       local refTorque = max(baseline.stockDyno.maxTorqueNm or peakPossibleTorque, 50)
-      device.maxTorqueLimit = max(refTorque * torqueLimitCoef * wearPowerCoef, 30)
+      device.maxTorqueLimit = max(refTorque * torqueLimitCoef * wearPowerCoef * knockRetardCoef, 30)
     else
-      device.maxTorqueLimit = max(peakPossibleTorque * wearPowerCoef, 30)
+      device.maxTorqueLimit = max(peakPossibleTorque * wearPowerCoef * knockRetardCoef, 30)
     end
   else
     device.maxTorqueLimit = math.huge
   end
 
-  -- 5) Soft Temp Rev Limiter during severe thermal limp mode
-  if protectionState and protectionState.limpRevLimitRPM and device.setTempRevLimiter then
-    device:setTempRevLimiter(protectionState.limpRevLimitRPM * RPM_TO_AV, 200 * RPM_TO_AV)
+  -- 7) Soft Temp Rev Limiter (Thermal Limp Mode OR Cold Engine Guard — whichever is lower!)
+  local limpRPM = protectionState and protectionState.limpRevLimitRPM or nil
+  local coldRPM = coldState and coldState.coldRevLimitRPM or nil
+  local activeTempRPM = nil
+  if limpRPM and coldRPM then
+    activeTempRPM = min(limpRPM, coldRPM)
+  else
+    activeTempRPM = limpRPM or coldRPM
+  end
+
+  if activeTempRPM and activeTempRPM < (device.maxRPM or 99999) and device.setTempRevLimiter then
+    device:setTempRevLimiter(activeTempRPM * RPM_TO_AV, 200 * RPM_TO_AV)
   elseif device.isTempRevLimiterActive and device.resetTempRevLimiter then
     device:resetTempRevLimiter()
   end

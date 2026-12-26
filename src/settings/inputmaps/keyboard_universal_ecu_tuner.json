@@ -1,0 +1,8 @@
+{
+  "bindings": [
+    {
+      "action": "universalEcu_toggleUi",
+      "control": "alt e"
+    }
+  ]
+}

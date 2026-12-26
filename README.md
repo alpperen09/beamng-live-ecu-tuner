@@ -1,8 +1,6 @@
-# BeamNG Live ECU Tuner (`v0.0 Beta`)
+# BeamNG Live ECU Tuner (`v1.0.0`)
 
-> **BETA SÜRÜMÜ (v0.0 Beta):** Bu proje aktif geliştirme aşamasındaki erken **Beta** sürümüdür. Özellikler, kalibrasyon parametreleri ve arayüz sonraki sürümlerde değişebilir; hata bildirimleri ve geri bildirimler için Issues bölümünü kullanabilirsiniz.
-
-**BeamNG.drive v0.40+** için evrensel, otomatik kalibreli ve gerçek fizik tabanlı canlı motor ECU tuning modu. Stok ve modlu tüm atmosferik (NA), turbo benzinli, turbo dizel, atmosferik dizel, süperşarjlı (Roots / Screw / Centrifugal) ve çift beslemeli (Twincharged) araçlarda orijinal oyun dosyalarını değiştirmeden çalışır.
+**BeamNG.drive v0.40+** için evrensel, otomatik kalibreli ve gerçek fizik/ses tabanlı canlı motor ECU tuning modu. Stok ve modlu tüm atmosferik (NA), turbo benzinli, turbo dizel, atmosferik dizel, süperşarjlı (Roots / Screw / Centrifugal) ve çift beslemeli (Twincharged) araçlarda orijinal oyun dosyalarını değiştirmeden çalışır.
 
 ## Kurulum
 
@@ -11,34 +9,76 @@
    - Varsayılan konum: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods\universal_ecu_tuner.zip`
 3. Oyunu başlatın ve **Repository → Mods Manager** bölümünden modun aktif olduğunu doğrulayın.
 4. Oyun içi paneli eklemek için: **ESC → UI Apps → Edit Apps → Add App → Universal ECU Tuner**.
-5. İsteğe bağlı kısayollar:
-   - **Radial Menu (E)** → `ECU Tuning` alt menüsünden hızlı Stage geçişi.
-   - **Options → Controls → Vehicle** bölümünde `Universal ECU: Cycle Tuning Stage` ve `Universal ECU: Toggle Stock / Tuned` tuş atamaları.
+5. Kısayollar:
+   - **`Alt + E`** — **Universal ECU Arayüzünü Tamamen Gizle / Geri Aç** (`Kontroller` menüsünden yeniden atanabilir).
+   - **Radial Menu (`E`)** → `ECU Tuning` alt menüsünden hızlı Stage geçişi, Egzoz Valfi değiştirme ve Soğuk Çalıştırma tetikleme.
+   - **Options → Controls → Vehicle** bölümünde ek kısayollar:
+     - `Universal ECU: Show / Hide UI Panel` *(varsayılan: `Alt + E`)*
+     - `Universal ECU: Cycle Tuning Stage`
+     - `Universal ECU: Toggle Stock / Tuned`
+     - `Universal ECU: Cycle Exhaust Valve`
+     - `Universal ECU: Cycle Rev Limiter Sound`
+
+## Arayüz Düzeni (10 Sekme — 5×2 Panel)
+
+- **Canlı Üst Göstergeler:** Anlık & maksimum **`GÜÇ (HP/kW)`**, **`TORK (Nm)`**, **`BASINÇ (PSI/BAR)`** ve büyük **`YAĞ SICAKLIĞI (°C)`** + küçük **`SU SICAKLIĞI (°)`** kartları.
+- **Kompakt Menü (`+` / `-`):** Sağ üstteki **`+`** tuşu üst gösterge şeridini gizleyerek alttaki menüye daha fazla alan açar; **`-`** tuşu göstergeleri geri getirir.
+- **Tam Arayüz Gizleme (`Alt + E`):** Eklenti arayüzünü tamamen gizler ve tekrar basıldığında geri açar.
+- **Canlı Uygulama (Butonsuz):** `MAP`, `BOOST` ve `EGZOZ` sekmelerindeki tüm ayarlar kaydet/uygula butonuna gerek kalmadan anlık canlı güncellenir.
+- **Yerel BeamNG Oyun İçi Bildirimleri:** Her ayar değişikliği BeamNG'nin yerel ikonlu oyun içi bildirimiyle (TR/EN destekli) anlık onay verir.
+
+| Sıra | Sekme | İçerik |
+| :-: | :--- | :--- |
+| **1** | **`SİSTEM`** | Termal koruma (`Sıkı / Dengeli / Kapalı`), 6 canlı sıcaklık/ısı sensörü, kayıtlı araç profilleri ve `Alt + E` kısayol bilgisi. |
+| **2** | **`TUNING`** | `STOCK`, `STAGE 1`, `STAGE 2`, `STAGE 3`, `CUSTOM` seçimleri, güç/tork/basınç/kesici fark özetleri, otomatik kalibrasyon profili ve profil kaydet/sıfırla. |
+| **3** | **`MAP`** | Canlı özel harita kaydırıcıları (Alt/Orta/Üst devir tork, genel güç çarpanı, turbo basınç & spool, SC kasnak & bypass, devir kesici, gaz tepkisi, AFR zenginleştirme, egzoz patlatma/burble). |
+| **4** | **`BOOST`** | Canlı vites bazlı boost kontrolü (`G1..Gn`) ve hazır rampalar (`Islak Tutunma`, `Cadde`, `Drag`, `%100 Sabit`). |
+| **5** | **`YAKIT`** | Tüm yakıtlar renk kodlu tek sekmede: **Mavi (Performans/Yarış)**, **Yeşil (Normal/Standart + Temiz)** ve **Kırmızı (Kötü/Düşük Oktan + Bayat/Kirli/Sulu Yakıt)**. |
+| **6** | **`EGZOZ`** | Canlı **Gelişmiş Devir Kesici (Kesici Sesi)** ve **Aftermarket Egzoz Valfi Kontrolcüsü**. |
+| **7** | **`COLD START`** | **Gerçekçi Soğuk Çalıştırma** ayarları, iklim/ortam seçimi, soğuk başlatma butonları ve canlı soğuk motor telemetrisi. |
+| **8** | **`ALS`** | `universal_antilag_als.zip` ile entegre Anti-Lag (`STREET / SPORT / RALLY WRC`), `2-Step Launch Control` ve `Rolling Anti-Lag [U]`. |
+| **9** | **`YIPRANMA`** | Motor sağlığı, alt bileşen yıpranması, yağ sistemi & mavi dumanlı yağ yakma, hedefli bakım ve gerçek arıza simülasyonları. |
+| **10** | **`DYNO`** | Canlı Dyno grafiği (`Stock` vs `Aktif Stage` + canlı RPM imleci), karşılaştırma tablosu ve `0–100`, `100–200`, `400m` ölçümleri. |
 
 ## Özellikler
 
+### v1.0 Sistemleri (Gerçek Fizik & FMOD Ses Entegrasyonu)
+- **Advanced Rev Limiter (Kesici Sesi Değiştirme — `EGZOZ`):**
+  - 7 gerçekçi 2000Hz devir kesici stili: `OEM Soft`, `OEM Fuel Cut`, `Fast Rally`, `Slow Chop`, `Gunshot & Flames`, `Hardcut Popcorn (Dizel)`, `Bee*R Dual-Stage Stutter`.
+  - 8 gerçek BeamNG FMOD egzoz kesici ses bankası (`Auto`, `Motorsport I4`, `Inline-5 Rally`, `Inline-6 Sport`, `Flat-4 Boxer`, `Deep Crossplane V8`, `Race Gunshot Heavy`, `Hardcut Popcorn`).
+  - Canlı ayarlanabilir kesme frekansı (`4–28 Hz`), devir düşüşü (`40–500 RPM`), egzoz alevi yoğunluğu (`continuousAfterFireFuel`), ses seviyesi ve dizelde siyah popcorn dumanı.
+- **Aftermarket Exhaust Valve Controller (Egzoz Valfi Kontrolcüsü — `EGZOZ`):**
+  - 6 çalışma modu: `Closed (Sessiz)`, `Comfort (OEM)`, `Smart Auto` (RPM/gaz/Stage 3'e göre otomatik açılır), `Sport`, `Straight-Pipe Open`, `Manual (%0–100)`.
+  - 4 FMOD 5-band EQ ton profili (`OEM`, `Deep`, `Raspy`, `Straight`).
+  - Gerçek FMOD `mufflingOffset`, `gainOffset` ve 5-band EQ kontrolü + overrun/patlama açıklık çarpanı + gerçekçi egzoz geri basınç akış farkı (`-1.5%` kapalı → `+2.2%` açık).
+- **Realistic Cold Start (Gerçekçi Soğuk Çalıştırma — `COLD START`):**
+  - Gerçek motor/yağ/soğutma/egzoz sıcaklıklarını ortam sıcaklığına (`Auto`, `16°C`, `4°C`, `-10°C`) düşürür ve isteğe bağlı motoru kapatıp marşla soğuk başlatma deneyimi sunar.
+  - Sıcaklık, dizel ve yakıt uçuculuğuna (örn. E85) göre uzayan gerçek marş süresi (`starterThrottleKillTime`).
+  - Aşamalı soğuk çalıştırma: **Startup Flare** (yüksek marş devri), **Catalyst Warm-Up** (katalizör ısıtma yüksek rölanti + belirgin egzoz sesi), soğuk yağ viskozitesi sürtünmesi, soğuk rölanti sarsıntısı, soğuk zengin yakıt trimi, egzoz buharı partikülleri ve isteğe bağlı **Cold Engine Guard** (yağ ısınana kadar yumuşak boost ve devir koruması).
+- **Renk Kodlu Yakıt & Saflık Sistemi (`YAKIT`):**
+  - **Performans & Yarış Yakıtları (Mavi):** Benzinli `98/100 RON`, `E85 (105 RON)`, `110 RON Race`, `C16/Meth (118 RON)`; Dizel `58 CN Premium`, `65 CN Race`, `Race + WMI`.
+  - **Normal / Standart Yakıt (Yeşil):** Benzinli `95 RON Standard`; Dizel `EN590 (51 CN)` + `TEMİZ` yakıt saflığı.
+  - **Kötü & Kalitesiz Yakıtlar (Kırmızı):** Benzinli `91 RON`, `87 RON (Vuruntu)`; Dizel `42 CN Kötü Dizel`, `38 CN Kaçak/Isıtma Mazotu` + yakıt kirliliği (`Bayat`, `Kirli/Tortulu`, `Sulu Yakıt`).
+  - Gerçek fiziksel stokiyometrik AFR, hacimsel tüketim (`E85 ~+30%`), evaporatif şarj soğutması, vuruntu direnci, tekleme/misfire ve egzoz dumanı modellemesi.
+- **Motor Yıpranma & Gerçek Sorunlar Menüsü (`YIPRANMA`):**
+  - **Alt Bileşen Sağlığı:** Piston segmanları & kompresyon kaybı, krank/biyel yatakları, buji/enjektör kirlenmesi ve turbo/SC keçe aşınması (gerçek boost kaçağı).
+  - **Gerçek Yağ Sistemi & Yağ Yakma:** Canlı yağ seviyesi (`%`), yağ ömrü/kalitesi, yağ viskozitesi (`5W-30`, `5W-40`, `10W-60`), canlı `L / 1000 km` yağ yakma oranı, BeamNG'nin gerçek **mavi yağ yakma dumanı** (`36/38`) ve yağsız kalınca/yatak aşınınca gerçek **motor vuruntu sesi** (`failure_engine_knock`).
+  - **Hedefli Bakım & Gerçek Arıza Testi:** Ayrı ayrı `Yağ & Filtre Değişimi`, `Buji & Enjektör Bakımı`, `Segman & Keçe Yenileme`, `Tam Motor Rektefiye`, ayarlanabilir yıpranma hızı (`Kapalı / 1x / 5x / 20x`) ve anlık durum senaryoları (`Sıfır Motor`, `180 Bin km`, `Yağ Yakan`, `Yağsız + Vuruntu`, `Kötü Yakıt + 87 RON`).
+
+### Çekirdek ECU Tuning Özellikleri
 - **Otomatik Araç Bazlı Kalibrasyon (`Stock`, `Stage 1`, `Stage 2`, `Stage 3`, `Custom`):**
-  - Motor tipi (`na_petrol`, `turbo_petrol`, `diesel_turbo`, `diesel_na`, `supercharged`, `twincharged`), fabrika gücü, turbo harita kapasitesi/boşluğu (`pressurePSI`, `wastegateStart`), mekanik tork sınırı (`maxTorqueRating`), fiziksel devir sınırı (`maxPhysicalRPM`) ve blok malzemesine göre her araç için özgün kalibrasyon hesaplar.
+  - Motor tipi (`na_petrol`, `turbo_petrol`, `diesel_turbo`, `diesel_na`, `supercharged`, `twincharged`), fabrika gücü, turbo harita kapasitesi/boşluğu, mekanik tork sınırı, fiziksel devir sınırı ve blok malzemesine göre her araç için özgün kalibrasyon hesaplar.
 - **Gerçek BeamNG v0.40 Powertrain Fizik Entegrasyonu:**
-  - `combustionEngine.torqueCurve` (3 bölgeli Alt/Orta/Üst devir şekillendirme + gerçek redline tork uzatması)
-  - `turbocharger.init` & `setWastegateOffset` (gerçek basınç, spool dinamiği ve vites bazlı wastegate tablosu)
-  - `supercharger.init` & `setBypassPressure` (gerçek kasnak oranı + vites bazlı elektronik bypass kontrolü)
-  - Gerçek devir kesici (`soft`, `rpmDrop`, `timeBased`), gaz pedalı yanıt eğrisi & aktüatör hızı (`throttleSmoother`), otomatik/DCT vites geçiş noktası senkronizasyonu
-  - Gerçek yakıt tüketimi (`invBurnEfficiencyTable` & `spentEnergy` tabanlı L/saat ve L/100km)
-- **Gerçekçi Motor Aşınması & Termal Koruma:**
-  - Yüksek basınç / fakir AFR kaynaklı ek ısı yükü (`thermals.additionalCoolantEnergyPerStep`)
-  - Çok aşamalı termal koruma (`Strict`, `Balanced`, `Off`): uyarı güç kısma + histerezisli Limp Mode
-  - Mekanik ve termal stres birikimi → gerçek sürtünme (`wearFrictionCoef`), rölanti pürüzlülüğü (`wearIdleAVReadErrorRangeCoef`), kompresyon kaybı ve bakım/rektefiye sıfırlaması
-- **Performans Karşılaştırması & Kalıcı Araç Profilleri:**
-  - Canlı Dyno grafiği (Stock kesikli vs Aktif Stage düz çizgi + canlı RPM imleci)
-  - Stage bazlı otomatik `0-100 km/s`, `100-200 km/s` ve `400m (1/4 mil)` süre kaydı
-  - Araç + motor + besleme imzasına göre `settings/universalEcuTuner/profiles.json` altında kalıcı kayıt
-  - Modern, daraltılabilir, TR/EN ve PSI/BAR + HP/kW destekli oyun içi UI App
+  - `combustionEngine.torqueCurve`, `turbocharger.init` & `setWastegateOffset`, `supercharger.init` & `setBypassPressure`, vites bazlı boost kontrolü, gaz pedalı yanıt eğrisi ve otomatik/DCT vites geçiş noktası senkronizasyonu.
+- **Entegre Anti-Lag System (ALS) & 2-Step Launch Menüsü (`ALS`):**
+  - `universal_antilag_als.zip` kurulu olduğunda tüm canlı ALS boost göstergesi (hareketli hedef boost çizgisi), Turbo RPM, EGT, termal yük/soğuma barı, `STREET / SPORT / RALLY WRC` mod kontrolleri, `2-Step Launch Control` RPM kaydırıcısı ve `Rolling Anti-Lag [U]` göstergesi tek panelden yönetilir; ECU ve ALS birlikte sorunsuz çalışır.
+- **Kalıcı Araç Profilleri & Tercihler:**
+  - Tüm Stage, Custom harita, Kesici, Egzoz Valfi, Soğuk Çalıştırma, Yakıt ve Yıpranma durumları araç bazlı olarak `settings/universalEcuTuner/profiles.json` altında, arayüz tercihleri (`dil`, `birimler`, `+`/`-` gösterge görünürlüğü) `settings/universalEcuTuner/prefs.json` altında kalıcı saklanır.
 
 ## Geliştirme, Test ve Paketleme
 
 ```bash
-# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik testleri (57 test)
+# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik ve entegrasyon testleri (128 test)
 python tests/run_tests.py
 
 # Kuruluma hazır mod ZIP paketini oluşturma (dist/universal_ecu_tuner.zip)

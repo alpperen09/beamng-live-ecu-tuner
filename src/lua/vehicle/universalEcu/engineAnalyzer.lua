@@ -495,6 +495,8 @@ function M.analyzeEngine(engineDevice, vRef)
 
     -- Immutable stock specs
     idleRPM = idleRPM,
+    maxIdleThrottle = engineDevice.maxIdleThrottle or 0.15,
+    starterThrottleKillTime = engineDevice.starterThrottleKillTime or 0.5,
     maxRPM = maxRPM,
     revLimiterRPM = floor(engineDevice.revLimiterRPM or maxRPM),
     hasRevLimiter = engineDevice.hasRevLimiter == true,

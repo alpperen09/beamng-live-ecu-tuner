@@ -1,8 +1,8 @@
--- Universal ECU Tuning System - Realistic Wear, Fuel & Thermal Protection
--- Tracks real mechanical/thermal stress, injects realistic extra heat load from
--- high boost or lean AFR into BeamNG's combustionEngineThermals, applies multi-stage
--- thermal protection (pre-derate + limp mode with hysteresis), and translates
--- cumulative engine wear into real BeamNG friction, idle roughness, and compression loss.
+-- Universal ECU Tuning System v1.0 - Real Engine Wear, Oil Burning, Fuel Quality & Thermal Protection
+-- Tracks real subsystem wear (piston rings, rod bearings, spark plugs/injectors, turbo/SC seals),
+-- real oil level / oil quality / oil burning (emitting BeamNG's native blue oil smoke 36/38),
+-- real detonation & bearing knock audio (event:>Vehicle>Failures>failure_engine_knock),
+-- poor/contaminated fuel misfires & smoke, multi-stage thermal protection, and targeted repairs.
 
 local M = {}
 
@@ -27,26 +27,167 @@ local function round1(x)
   return floor(x * 10 + 0.5) * 0.1
 end
 
+M.WEAR_RATE_MULTS = {
+  off = 0.0,
+  realistic = 1.0,
+  fast = 5.0,
+  extreme = 20.0
+}
+
+M.OIL_GRADES = {
+  ["5w30"] = {
+    id = "5w30",
+    label = "5W-30 OEM",
+    coldDragAdd = 0.00,
+    hotProtectMult = 1.15,   -- Thins slightly above 125C (more bearing wear when hot)
+    burnMult = 1.15,         -- Thinner oil slips past worn rings slightly faster
+    frictionMult = 0.995
+  },
+  ["5w40"] = {
+    id = "5w40",
+    label = "5W-40 Sport",
+    coldDragAdd = 0.02,
+    hotProtectMult = 0.92,
+    burnMult = 1.00,
+    frictionMult = 1.000
+  },
+  ["10w60"] = {
+    id = "10w60",
+    label = "10W-60 Track",
+    coldDragAdd = 0.06,      -- Thicker when cold
+    hotProtectMult = 0.68,   -- Strong hot-oil film on Stage 2/3 track abuse!
+    burnMult = 0.72,         -- Noticeably reduces oil consumption on worn rings!
+    frictionMult = 1.012
+  }
+}
+
+-- Compute weighted overall wearPercent (0..100) from real mechanical subsystems
+local function recomputeCompositeWear(state, hasFI)
+  local r = clampVal(state.ringWearPct or 0, 0, 100)
+  local b = clampVal(state.bearingWearPct or 0, 0, 100)
+  local i = clampVal(state.ignitionWearPct or 0, 0, 100)
+  local f = clampVal(state.fiWearPct or 0, 0, 100)
+  if hasFI then
+    state.wearPercent = clampVal(r * 0.34 + b * 0.30 + i * 0.20 + f * 0.16, 0, 100)
+  else
+    state.wearPercent = clampVal(r * 0.42 + b * 0.34 + i * 0.24, 0, 100)
+  end
+end
+
+-- Recompute derived physical outputs immediately (also called after repairs/presets)
+local function syncPhysicalOutputs(state, device, hasFI, fuelProfile)
+  recomputeCompositeWear(state, hasFI)
+  local w = state.wearPercent * 0.01
+  local r = (state.ringWearPct or 0) * 0.01
+  local b = (state.bearingWearPct or 0) * 0.01
+  local ig = (state.ignitionWearPct or 0) * 0.01
+  local fi = (state.fiWearPct or 0) * 0.01
+
+  local oilLevel = clampVal(state.oilLevelPct or 100, 0, 100)
+  local oilQual = clampVal(state.oilQualityPct or 100, 0, 100)
+  local grade = M.OIL_GRADES[state.oilGrade] or M.OIL_GRADES["5w40"]
+
+  -- Oil starvation (<35%) & oil degradation (<50%) directly elevate friction
+  local oilStarve = oilLevel < 35 and clampVal((35 - oilLevel) / 35, 0, 1) or 0
+  local oilDegrade = oilQual < 55 and clampVal((55 - oilQual) / 55, 0, 1) or 0
+  state.oilStarvationSeverity = round2(oilStarve)
+
+  -- Mechanical friction (static & dynamic)
+  local oilFricAdd = oilStarve * oilStarve * 0.48 + oilDegrade * 0.12
+  state.frictionAddCoef = (1.0 + w * 0.10 + b * b * 0.24 + r * 0.06 + oilFricAdd) * grade.frictionMult
+  state.dynamicFrictionAddCoef = (1.0 + w * 0.12 + b * b * 0.30 + r * 0.08 + oilFricAdd * 1.15) * grade.frictionMult
+
+  -- Idle roughness (driven by fouled spark plugs/injectors, ring blow-by, and dirty fuel)
+  local fuelRoughAdd = (fuelProfile and fuelProfile.idleRoughAdd) or 0
+  state.idleRoughnessCoef = 1.0 + ig * 2.2 + ig * ig * 3.0 + r * 0.9 + w * 0.6 + fuelRoughAdd
+
+  -- Compression / blow-by power retention (piston rings + severe bearing drag)
+  local ringLoss = r > 0.12 and (((r - 0.12) / 0.88) ^ 1.35 * 0.16) or 0
+  local igLoss = ig > 0.30 and (((ig - 0.30) / 0.70) * 0.05) or 0
+  state.powerCoef = clampVal(1.0 - ringLoss - igLoss, 0.76, 1.0)
+
+  -- Forced induction seal/bearing wear -> real boost drop (up to -22%)
+  state.fiBoostLossFrac = hasFI and clampVal(fi * fi * 0.22 + fi * 0.04, 0, 0.24) or 0.0
+
+  -- Fouled plugs/injectors & worn rings waste fuel (1.0 .. 1.18x)
+  state.wearFuelWasteMult = clampVal(1.0 + ig * 0.11 + r * 0.07, 1.0, 1.20)
+
+  -- Misfire chance from worn plugs/injectors + poor/water-contaminated fuel
+  local wearMisfire = ig > 0.42 and (((ig - 0.42) / 0.58) ^ 1.4 * 0.11) or 0
+  local fuelMisfire = (fuelProfile and fuelProfile.misfireAdd) or 0
+  state.misfireChance = (device and device.isBroken) and 0 or clampVal(wearMisfire + fuelMisfire, 0, 0.22)
+
+  -- Oil burning rate estimate (L/1000 km) & visual severity (0..1)
+  local ringBurn = r > 0.14 and (((r - 0.14) / 0.86) ^ 1.3 * 1.95) or 0
+  local turboSealBurn = (hasFI and fi > 0.20) and (((fi - 0.20) / 0.80) ^ 1.2 * 0.95) or 0
+  local degradeBurn = oilDegrade * 0.28
+  local oilPresent = oilLevel > 3.0 and 1.0 or 0.0
+  local burnL1000 = (ringBurn + turboSealBurn + degradeBurn) * grade.burnMult * oilPresent
+  state.oilBurnLPer1000Km = round2(burnL1000)
+  state.oilBurnSeverity = round2(clampVal(burnL1000 / 1.45, 0, 1.0))
+
+  -- Active real-world faults list for UI diagnostics
+  local faults = {}
+  if state.oilBurnSeverity >= 0.18 then faults[#faults + 1] = "oil_burning" end
+  if oilLevel < 32 then faults[#faults + 1] = "low_oil" end
+  if oilQual < 35 then faults[#faults + 1] = "oil_degraded" end
+  if (state.ringWearPct or 0) >= 35 then faults[#faults + 1] = "ring_blowby" end
+  if (state.bearingWearPct or 0) >= 45 or oilLevel < 18 then faults[#faults + 1] = "bearing_knock" end
+  if (state.ignitionWearPct or 0) >= 42 or fuelMisfire >= 0.04 then faults[#faults + 1] = "misfire_fouled" end
+  if (state.knockRisk or 0) >= 0.52 then faults[#faults + 1] = "fuel_knock" end
+  if fuelProfile and fuelProfile.qualityId and fuelProfile.qualityId ~= "clean" then faults[#faults + 1] = "bad_fuel" end
+  if hasFI and (state.fiWearPct or 0) >= 40 then faults[#faults + 1] = "turbo_wear" end
+  state.activeFaults = faults
+end
+
 -- Create fresh per-engine state
 function M.newState(initialWear)
   local wear = clampVal(tonumber(initialWear) or 0, 0, 100)
-  return {
-    -- Wear tracking (0 = brand new, 100 = severely worn)
+  local st = {
+    -- Composite & subsystem wear (0 = brand new, 100 = severely worn)
     wearPercent = wear,
+    ringWearPct = wear,
+    bearingWearPct = wear * 0.85,
+    ignitionWearPct = wear * 0.95,
+    fiWearPct = wear * 0.80,
     sessionWearAdded = 0,
-    stressRate = 0, -- instantaneous wear intensity indicator (0..100%)
+    stressRate = 0,
     powerCoef = 1.0,
+    knockRetardCoef = 1.0,
+    fiBoostLossFrac = 0.0,
+    wearFuelWasteMult = 1.0,
     frictionAddCoef = 1.0,
     dynamicFrictionAddCoef = 1.0,
     idleRoughnessCoef = 1.0,
-    knockRisk = 0, -- 0..1 instantaneous detonation / mechanical stress risk
+    misfireChance = 0,
+    knockRisk = 0,
+
+    -- Oil system & oil burning
+    oilLevelPct = 100.0,
+    oilQualityPct = 100.0,
+    oilGrade = "5w40",
+    oilBurnLPer1000Km = 0.0,
+    oilBurnSeverity = 0.0,
+    oilStarvationSeverity = 0.0,
+
+    -- Wear simulation speed
+    wearRateMode = "realistic", -- "off" | "realistic" | "fast" | "extreme"
+
+    -- Active diagnostic faults
+    activeFaults = {},
+
+    -- Audio/particle emission timers
+    _oilSmokeTick = 0,
+    _dirtySmokeTick = 0,
+    _knockAudioTick = 0,
+    _knockAudioCount = 0,
 
     -- Thermal protection state
-    protectionStatus = "normal", -- "normal" | "warning" | "limp" | "disabled"
+    protectionStatus = "normal",
     protectionReason = "",
-    boostDerateFrac = 0,         -- 0..1 smooth boost pull
-    torqueLimitCoef = 1.0,       -- 1.0 = full, down to ~0.58 in limp
-    limpRevLimitRPM = nil,       -- nil or soft RPM ceiling during severe overheat
+    boostDerateFrac = 0,
+    torqueLimitCoef = 1.0,
+    limpRevLimitRPM = nil,
     limpLatched = false,
     extraHeatWatts = 0,
 
@@ -60,18 +201,45 @@ function M.newState(initialWear)
     coolantLimit = 118,
     oilLimit = 142
   }
+  syncPhysicalOutputs(st, nil, false, nil)
+  return st
 end
 
--- Reset wear back to fresh (engine service / rebuild)
-function M.serviceEngine(state, device)
+function M.setWearConfig(state, rawCfg, device, baseline, fuelProfile)
+  if not state or type(rawCfg) ~= "table" then return end
+  if type(rawCfg.wearRateMode) == "string" and M.WEAR_RATE_MULTS[rawCfg.wearRateMode] ~= nil then
+    state.wearRateMode = rawCfg.wearRateMode
+  end
+  if type(rawCfg.oilGrade) == "string" and M.OIL_GRADES[rawCfg.oilGrade] then
+    state.oilGrade = rawCfg.oilGrade
+  end
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
+end
+
+-- Full engine rebuild / overhaul
+function M.serviceEngine(state, device, baseline, fuelProfile)
   if not state then return end
   state.wearPercent = 0
+  state.ringWearPct = 0
+  state.bearingWearPct = 0
+  state.ignitionWearPct = 0
+  state.fiWearPct = 0
+  state.oilLevelPct = 100.0
+  state.oilQualityPct = 100.0
+  state.oilBurnLPer1000Km = 0.0
+  state.oilBurnSeverity = 0.0
+  state.oilStarvationSeverity = 0.0
   state.sessionWearAdded = 0
   state.stressRate = 0
   state.powerCoef = 1.0
+  state.knockRetardCoef = 1.0
+  state.fiBoostLossFrac = 0.0
+  state.wearFuelWasteMult = 1.0
   state.frictionAddCoef = 1.0
   state.dynamicFrictionAddCoef = 1.0
   state.idleRoughnessCoef = 1.0
+  state.misfireChance = 0
   state.knockRisk = 0
   state.boostDerateFrac = 0
   state.torqueLimitCoef = 1.0
@@ -79,20 +247,133 @@ function M.serviceEngine(state, device)
   state.limpLatched = false
   state.protectionStatus = "normal"
   state.protectionReason = ""
+  state.activeFaults = {}
+
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
 
   if device then
     device.wearFrictionCoef = 1.0
     device.wearDynamicFrictionCoef = 1.0
     device.wearIdleAVReadErrorRangeCoef = 1.0
     device.maxTorqueLimit = math.huge
+    if not device.isBroken then
+      device.slowIgnitionErrorChance = 0
+    end
     if device.isTempRevLimiterActive and device.resetTempRevLimiter then
       device:resetTempRevLimiter()
     end
   end
 end
 
--- Update thermal model, thermal protection, and realistic wear every GFX tick
-function M.updateGFX(state, device, baseline, cfg, dt)
+-- Targeted Repair 1: Oil Change & Top-Up
+function M.changeOil(state, device, baseline, fuelProfile)
+  if not state then return end
+  state.oilLevelPct = 100.0
+  state.oilQualityPct = 100.0
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
+end
+
+-- Targeted Repair 2: Spark Plugs & Injectors Tune-Up
+function M.serviceIgnition(state, device, baseline, fuelProfile)
+  if not state then return end
+  state.ignitionWearPct = 0.0
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
+end
+
+-- Targeted Repair 3: Piston Rings & Turbo/Valve Seals Overhaul
+function M.serviceRingsAndSeals(state, device, baseline, fuelProfile)
+  if not state then return end
+  state.ringWearPct = 0.0
+  state.fiWearPct = 0.0
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
+end
+
+-- Quick real-condition scenarios so users can test real faults (oil burning, knock, misfire) on demand!
+function M.applyConditionPreset(state, device, baseline, presetId, fuelProfile)
+  if not state then return false end
+  if presetId == "fresh" then
+    M.serviceEngine(state, device, baseline, fuelProfile)
+    return true
+  elseif presetId == "high_mileage" then
+    state.ringWearPct = 38.0
+    state.bearingWearPct = 32.0
+    state.ignitionWearPct = 44.0
+    state.fiWearPct = 34.0
+    state.oilLevelPct = 66.0
+    state.oilQualityPct = 42.0
+  elseif presetId == "oil_burner" then
+    state.ringWearPct = 76.0
+    state.bearingWearPct = 42.0
+    state.ignitionWearPct = 52.0
+    state.fiWearPct = 68.0
+    state.oilLevelPct = 44.0
+    state.oilQualityPct = 28.0
+  elseif presetId == "neglected" then
+    state.ringWearPct = 68.0
+    state.bearingWearPct = 74.0
+    state.ignitionWearPct = 78.0
+    state.fiWearPct = 62.0
+    state.oilLevelPct = 14.0
+    state.oilQualityPct = 12.0
+  else
+    return false
+  end
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
+  return true
+end
+
+function M.exportPersistData(state)
+  if not state then return {} end
+  return {
+    wearPercent = round2(state.wearPercent or 0),
+    ringWearPct = round2(state.ringWearPct or 0),
+    bearingWearPct = round2(state.bearingWearPct or 0),
+    ignitionWearPct = round2(state.ignitionWearPct or 0),
+    fiWearPct = round2(state.fiWearPct or 0),
+    oilLevelPct = round2(state.oilLevelPct or 100),
+    oilQualityPct = round2(state.oilQualityPct or 100),
+    oilGrade = state.oilGrade or "5w40",
+    wearRateMode = state.wearRateMode or "realistic"
+  }
+end
+
+function M.importPersistData(state, data, baseline, fuelProfile)
+  if not state or type(data) ~= "table" then return end
+  if type(data.ringWearPct) == "number" then
+    state.ringWearPct = clampVal(data.ringWearPct, 0, 100)
+    state.bearingWearPct = clampVal(tonumber(data.bearingWearPct) or 0, 0, 100)
+    state.ignitionWearPct = clampVal(tonumber(data.ignitionWearPct) or 0, 0, 100)
+    state.fiWearPct = clampVal(tonumber(data.fiWearPct) or 0, 0, 100)
+  elseif type(data.wearPercent) == "number" then
+    local legacy = clampVal(data.wearPercent, 0, 100)
+    state.ringWearPct = legacy
+    state.bearingWearPct = legacy * 0.85
+    state.ignitionWearPct = legacy * 0.95
+    state.fiWearPct = legacy * 0.80
+  end
+  if type(data.oilLevelPct) == "number" then
+    state.oilLevelPct = clampVal(data.oilLevelPct, 0, 100)
+  end
+  if type(data.oilQualityPct) == "number" then
+    state.oilQualityPct = clampVal(data.oilQualityPct, 0, 100)
+  end
+  if type(data.oilGrade) == "string" and M.OIL_GRADES[data.oilGrade] then
+    state.oilGrade = data.oilGrade
+  end
+  if type(data.wearRateMode) == "string" and M.WEAR_RATE_MULTS[data.wearRateMode] ~= nil then
+    state.wearRateMode = data.wearRateMode
+  end
+  local hasFI = baseline and (baseline.hasTurbo or baseline.hasSupercharger)
+  syncPhysicalOutputs(state, nil, hasFI, fuelProfile)
+end
+
+-- Update thermal model, thermal protection, real wear, oil burning, and knock audio every GFX tick
+function M.updateGFX(state, device, baseline, cfg, dt, fuelProfile)
   if not state or not device or not baseline or not cfg or dt <= 0 then
     return
   end
@@ -100,6 +381,7 @@ function M.updateGFX(state, device, baseline, cfg, dt)
   local dtClamped = min(dt, 0.1)
   local thermals = device.thermals
   local hasThermals = thermals and baseline.thermalsEnabled
+  local hasFI = baseline.hasTurbo or baseline.hasSupercharger
 
   -- 1) Read real temperatures from BeamNG combustionEngineThermals
   local coolantTemp = hasThermals and (thermals.coolantTemperature or thermals.oilTemperature or 80) or 80
@@ -121,15 +403,19 @@ function M.updateGFX(state, device, baseline, cfg, dt)
   local engineRunning = not device.isDisabled and not device.isStalled and rpm > max(baseline.idleRPM * 0.45, 250)
   local currentBoostPSI = (electrics and electrics.values and electrics.values.boost) or 0
   local combustionTorque = max(device.combustionTorque or 0, 0)
+  local grade = M.OIL_GRADES[state.oilGrade] or M.OIL_GRADES["5w40"]
 
-  -- 2) Realistic Extra Thermal Energy Injection (high boost compression heat + lean AFR heat + aggressive timing)
-  -- BeamNG's combustionEngineThermals.lua:789 integrates `device.thermals.additionalCoolantEnergyPerStep` directly!
+  -- 2) Realistic Extra Thermal Energy Injection (boost heat + lean AFR + fuel cooling + low/degraded oil heat!)
   local extraHeatWatts = 0
-  if engineRunning and cfg.stageId ~= "stock" and hasThermals then
+  local fuelThermalMult = (fuelProfile and fuelProfile.thermalMult) or 1.0
+  local fuelKnockResist = (fuelProfile and fuelProfile.knockResist) or 1.0
+  local oilStarve = state.oilLevelPct < 35 and clampVal((35 - state.oilLevelPct) / 35, 0, 1) or 0
+  local oilDegrade = state.oilQualityPct < 55 and clampVal((55 - state.oilQualityPct) / 55, 0, 1) or 0
+
+  if engineRunning and hasThermals then
     local stockBoost = max(baseline.stockBoostPSI, 0)
     local overBoostPSI = max(currentBoostPSI - stockBoost, 0)
     local enrichPct = cfg.fuelEnrichmentPct or 0
-    -- Lean AFR (< 0%) increases combustion chamber heat; rich AFR (> 0%) provides slight evaporative cooling
     local afrHeatFactor = enrichPct < 0 and (abs(enrichPct) * 0.045) or (-min(enrichPct, 25) * 0.004)
     local stageThermalBias = 0
     if cfg.stageId == "stage2" then
@@ -144,9 +430,17 @@ function M.updateGFX(state, device, baseline, cfg, dt)
     local instantPowerWatts = max(combustionTorque * abs(device.outputAV1 or 0), 0)
     local boostHeatWatts = overBoostPSI * engineLoad * (baseline.isDiesel and 480 or 620)
     local timingAndAfrHeatWatts = instantPowerWatts * max(stageThermalBias + afrHeatFactor, 0)
-    extraHeatWatts = max(boostHeatWatts + timingAndAfrHeatWatts, 0)
+    -- Low oil or degraded oil friction generates real extra thermal heat!
+    local oilFrictionHeatWatts = (oilStarve * 4200 + oilDegrade * 1100) * (0.25 + 0.75 * engineLoad)
+    local rawHeat = (boostHeatWatts + timingAndAfrHeatWatts) * fuelThermalMult + oilFrictionHeatWatts
 
-    if thermals.additionalCoolantEnergyPerStep ~= nil then
+    if fuelThermalMult < 0.95 and engineLoad > 0.35 then
+      local coolingCredit = instantPowerWatts * (1.0 - fuelThermalMult) * 0.14 * engineLoad
+      rawHeat = rawHeat - coolingCredit
+    end
+    extraHeatWatts = rawHeat
+
+    if thermals.additionalCoolantEnergyPerStep ~= nil and abs(extraHeatWatts) > 1 then
       thermals.additionalCoolantEnergyPerStep = (thermals.additionalCoolantEnergyPerStep or 0) + extraHeatWatts * dtClamped
     end
   end
@@ -167,7 +461,7 @@ function M.updateGFX(state, device, baseline, cfg, dt)
     oilWarn, oilLimp = 124, 134
     cylWarn, cylLimp = cylLimit * 0.86, cylLimit * 0.94
     turboWarn, turboLimp = turboLimit * 0.85, turboLimit * 0.93
-  else -- balanced
+  else
     coolantWarn, coolantLimp = 110, 118
     oilWarn, oilLimp = 132, 143
     cylWarn, cylLimp = cylLimit * 0.91, cylLimit * 0.98
@@ -185,11 +479,7 @@ function M.updateGFX(state, device, baseline, cfg, dt)
     state.protectionStatus = (mode == "off") and "disabled" or "normal"
     state.protectionReason = ""
     state.limpLatched = false
-    targetDerate = 0
-    targetTorqueCoef = 1.0
-    targetLimpRPM = nil
   else
-    -- Normalized severity across all monitored sensors (0 = safe, 1 = warning, >=2 = limp)
     local sevCoolant = 0
     if thermals.coolantTemperature then
       sevCoolant = clampVal((coolantTemp - coolantWarn) / max(coolantLimp - coolantWarn, 1), 0, 2)
@@ -200,18 +490,12 @@ function M.updateGFX(state, device, baseline, cfg, dt)
 
     local maxSev = max(sevCoolant, max(sevOil, max(sevCyl, sevTurbo)))
     if maxSev > 0.05 then
-      if maxSev == sevCoolant then
-        reason = "coolant"
-      elseif maxSev == sevOil then
-        reason = "oil"
-      elseif maxSev == sevTurbo then
-        reason = "turbo"
-      else
-        reason = "cyl_wall"
-      end
+      if maxSev == sevCoolant then reason = "coolant"
+      elseif maxSev == sevOil then reason = "oil"
+      elseif maxSev == sevTurbo then reason = "turbo"
+      else reason = "cyl_wall" end
     end
 
-    -- Hysteresis for Limp Mode latch so engine doesn't oscillate on/off rapidly
     if maxSev >= 1.0 then
       state.limpLatched = true
     elseif state.limpLatched and maxSev <= 0.45 then
@@ -231,29 +515,25 @@ function M.updateGFX(state, device, baseline, cfg, dt)
     else
       state.protectionStatus = "normal"
       reason = ""
-      targetDerate = 0
-      targetTorqueCoef = 1.0
-      targetLimpRPM = nil
     end
     state.protectionReason = reason
   end
 
-  -- Smooth transitions so throttle/boost never jerks violently
   local blendRate = min(dtClamped * 3.5, 1.0)
   state.boostDerateFrac = state.boostDerateFrac + (targetDerate - state.boostDerateFrac) * blendRate
   state.torqueLimitCoef = state.torqueLimitCoef + (targetTorqueCoef - state.torqueLimitCoef) * blendRate
   state.limpRevLimitRPM = targetLimpRPM
 
-  -- 4) Realistic Cumulative Engine Wear & Mechanical Stress Model
+  -- 4) Real Subsystem Mechanical Wear, Oil Burning, Oil Degradation & Knock Physics
   local stressRate = 0
   local knockRisk = 0
+  local rateMult = M.WEAR_RATE_MULTS[state.wearRateMode] or 1.0
 
   if engineRunning then
     local torqueRating = baseline.hasTorqueRating and baseline.maxTorqueRating or (baseline.stockDyno.maxTorqueNm * 1.45)
     local torqueStressRatio = combustionTorque / max(torqueRating, 1)
     local rpmRatio = rpm / max(baseline.maxRPM, 1000)
 
-    -- a) Mechanical torque stress (negligible under 75%, rises smoothly above 85%, steeply past 100%)
     local torqueStress = 0
     if torqueStressRatio > 0.78 then
       local excess = torqueStressRatio - 0.78
@@ -264,33 +544,32 @@ function M.updateGFX(state, device, baseline, cfg, dt)
       end
     end
 
-    -- b) High RPM valvetrain/piston-speed stress (above 85% of factory redline)
     local rpmStress = 0
     if rpmRatio > 0.85 then
       local exRpm = rpmRatio - 0.85
       rpmStress = exRpm * exRpm * 3.0 * (0.35 + 0.65 * engineLoad)
     end
 
-    -- c) Over-boost cylinder pressure & knock risk
     local boostStress = 0
-    if baseline.hasTurbo or baseline.hasSupercharger then
+    if hasFI then
       local stockBoost = max(baseline.stockBoostPSI, 1)
       local overBoost = max(currentBoostPSI - stockBoost, 0)
-      if overBoost > 0 then
-        local normOver = overBoost / max(stockBoost, 8)
-        -- Lean AFR under high boost spikes detonation / knock stress!
+      if overBoost > 0 or (fuelKnockResist < 0.95 and engineLoad > 0.62) then
+        local normOver = max(overBoost / max(stockBoost, 8), 0)
         local leanPenalty = (cfg.fuelEnrichmentPct or 0) < 0 and (1.0 + abs(cfg.fuelEnrichmentPct) * 0.08) or 1.0
-        boostStress = normOver * normOver * engineLoad * 0.95 * leanPenalty
-        knockRisk = clampVal(normOver * engineLoad * leanPenalty * 0.55 + max((cylWallTemp - cylLimit * 0.85) / 25, 0) * 0.5, 0, 1)
+        local octaneFactor = 1.0 / max(fuelKnockResist, 0.40)
+        boostStress = normOver * normOver * engineLoad * 0.95 * leanPenalty * clampVal(octaneFactor, 0.55, 1.85)
+        local lowOctanePenalty = fuelKnockResist < 0.95 and ((1.0 - fuelKnockResist) * engineLoad * 0.88) or 0
+        knockRisk = clampVal((normOver * engineLoad * leanPenalty * 0.55 + lowOctanePenalty) * octaneFactor + max((cylWallTemp - cylLimit * 0.85) / 25, 0) * 0.45, 0, 1)
       end
     else
-      -- NA lean-knock risk at high load
-      if (cfg.fuelEnrichmentPct or 0) < -3 and engineLoad > 0.75 then
-        knockRisk = clampVal(abs(cfg.fuelEnrichmentPct) * 0.04 * engineLoad, 0, 0.8)
+      if ((cfg.fuelEnrichmentPct or 0) < -3 or fuelKnockResist < 0.88) and engineLoad > 0.65 then
+        local leanTerm = max(-(cfg.fuelEnrichmentPct or 0) * 0.04, 0)
+        local octTerm = max((1.0 - fuelKnockResist) * 0.82, 0)
+        knockRisk = clampVal((leanTerm + octTerm) * engineLoad / max(fuelKnockResist, 0.45), 0, 0.92)
       end
     end
 
-    -- d) Thermal stress: BOTH cold-engine WOT abuse (oil < 60°C) AND overheating (oil > 125°C or coolant > 108°C)
     local thermalStress = 0
     if hasThermals then
       if oilTemp < 62 and engineLoad > 0.55 and rpmRatio > 0.45 then
@@ -299,7 +578,7 @@ function M.updateGFX(state, device, baseline, cfg, dt)
       end
       if oilTemp > 125 then
         local hotOil = (oilTemp - 125) / 20
-        thermalStress = thermalStress + hotOil * hotOil * 1.4
+        thermalStress = thermalStress + hotOil * hotOil * 1.4 * grade.hotProtectMult
       end
       if thermals.coolantTemperature and coolantTemp > 108 then
         local hotCoolant = (coolantTemp - 108) / 14
@@ -307,52 +586,114 @@ function M.updateGFX(state, device, baseline, cfg, dt)
       end
     end
 
-    -- Combine into realistic wear rate (% per second):
-    -- Daily Stock/Stage 1 cruising: ~0.0004–0.002%/s (virtually zero over normal driving)
-    -- Hard Stage 2 track pushing:   ~0.02–0.06%/s
-    -- Aggressive Stage 3 / abusive Custom overboost/overheat: ~0.12–0.45%/s
-    local totalStress = torqueStress + rpmStress + boostStress + thermalStress
-    local baseWearPerSec = 0.0004 * engineLoad * rpmRatio
-    local wearDelta = (baseWearPerSec + totalStress * 0.085) * dtClamped
+    -- Real ECU Knock Timing Retard under severe detonation (pulls torque transiently!)
+    local targetKnockRetard = knockRisk > 0.52 and clampVal(1.0 - (knockRisk - 0.52) * 0.24, 0.86, 1.0) or 1.0
+    state.knockRetardCoef = state.knockRetardCoef + (targetKnockRetard - state.knockRetardCoef) * min(dtClamped * 6.0, 1.0)
 
-    -- Cast-iron blocks wear slightly slower under boost than aluminum blocks
-    if baseline.engineBlockMaterial == "iron" then
-      wearDelta = wearDelta * 0.88
+    local totalStress = torqueStress + rpmStress + boostStress + thermalStress + knockRisk * 1.15 + oilStarve * 2.8
+    stressRate = clampVal(totalStress * 35, 0, 100)
+
+    if rateMult > 0 then
+      local blockFactor = baseline.engineBlockMaterial == "iron" and 0.88 or 1.0
+      local oilProtectionFactor = 1.0 + oilStarve * 3.5 + oilDegrade * 0.95
+      local foulingMult = (fuelProfile and fuelProfile.foulingRateMult) or 1.0
+      local oilFoulAdd = state.oilBurnSeverity * 1.35
+
+      local baseStep = 0.0004 * engineLoad * rpmRatio
+      local ringDelta = (baseStep + (torqueStress * 0.9 + boostStress * 1.15 + thermalStress * 1.1 + knockRisk * 1.35) * 0.085) * oilProtectionFactor * blockFactor * rateMult * dtClamped
+      local bearingDelta = (baseStep + (torqueStress * 1.1 + rpmStress * 1.25 + thermalStress * 0.95 + knockRisk * 1.1 + oilStarve * 3.8) * 0.080) * oilProtectionFactor * grade.hotProtectMult * blockFactor * rateMult * dtClamped
+      local ignDelta = (baseStep * 1.4 + (boostStress * 0.5 + knockRisk * 0.95 + engineLoad * 0.06 * (foulingMult - 1.0) + oilFoulAdd * 0.18) * 0.095) * foulingMult * rateMult * dtClamped
+      local fiDelta = hasFI and ((baseStep + (boostStress * 1.45 + thermalStress * 0.75 + oilStarve * 2.4) * 0.085) * oilProtectionFactor * rateMult * dtClamped) or 0
+
+      local prevWear = state.wearPercent
+      state.ringWearPct = clampVal((state.ringWearPct or 0) + ringDelta, 0, 100)
+      state.bearingWearPct = clampVal((state.bearingWearPct or 0) + bearingDelta, 0, 100)
+      state.ignitionWearPct = clampVal((state.ignitionWearPct or 0) + ignDelta, 0, 100)
+      state.fiWearPct = clampVal((state.fiWearPct or 0) + fiDelta, 0, 100)
+      recomputeCompositeWear(state, hasFI)
+      state.sessionWearAdded = state.sessionWearAdded + max(state.wearPercent - prevWear, 0)
+
+      -- Real Oil Quality Degradation (heat + blow-by + dirty/rich fuel dilution)
+      local oilHeatFactor = oilTemp > 115 and (1.0 + (oilTemp - 115) * 0.08) or 1.0
+      local blowByFactor = 1.0 + (state.ringWearPct * 0.025)
+      local oilQualDelta = (0.0018 + (totalStress * 0.028)) * oilHeatFactor * blowByFactor * (0.35 + 0.65 * engineLoad) * rateMult * dtClamped
+      state.oilQualityPct = clampVal((state.oilQualityPct or 100) - oilQualDelta, 0, 100)
+
+      -- Real Oil Consumption (Oil Level drops proportionally to oilBurnLPer1000Km, RPM & load!)
+      local burnActive = max(state.oilBurnLPer1000Km or 0, 0)
+      if burnActive > 0.01 and state.oilLevelPct > 0 then
+        -- 1.0 L/1000km at highway cruise (~100 km/h) burns ~0.00028 L/s; scaled with RPM/load & wearRateMode
+        local oilDropPctPerSec = (burnActive * 0.016) * (0.25 + 0.75 * rpmRatio) * (0.4 + 0.6 * engineLoad) * rateMult
+        state.oilLevelPct = clampVal(state.oilLevelPct - oilDropPctPerSec * dtClamped, 0, 100)
+      end
     end
 
-    state.wearPercent = clampVal(state.wearPercent + wearDelta, 0, 100)
-    state.sessionWearAdded = state.sessionWearAdded + wearDelta
-    stressRate = clampVal(totalStress * 35, 0, 100)
+    -- 5) REAL BeamNG Visual Exhaust Smoke & Audible Knock Emissions!
+    local endNodes = (thermals and thermals.exhaustEndNodes) or {}
+    local airspeed = (electrics and electrics.values and electrics.values.airspeed) or 0
+
+    -- a) REAL Blue Oil-Burning Exhaust Smoke (BeamNG native particle IDs 36 / 38 from combustionEngineThermals.lua:1027!)
+    if state.oilBurnSeverity >= 0.16 and obj and obj.addParticleByNodesRelative and #endNodes > 0 then
+      -- Classic oil burning puffs on high load OR overrun vacuum decel!
+      local oilSmokeFactor = state.oilBurnSeverity * (0.35 + 0.65 * max(engineLoad, (rpmRatio > 0.45 and engineLoad < 0.08) and 0.85 or 0))
+      state._oilSmokeTick = (state._oilSmokeTick or 0) + dtClamped * (1.2 + oilSmokeFactor * 8.5) * (0.35 + 0.65 * rpmRatio)
+      if state._oilSmokeTick >= 1.0 then
+        state._oilSmokeTick = 0
+        local oilParticleType = airspeed < 10 and 36 or 38
+        for _, n in ipairs(endNodes) do
+          if not (obj.inWater and obj:inWater(n.finish)) then
+            obj:addParticleByNodesRelative(n.finish, n.start, rpm * -0.0004 - 2.0, oilParticleType, 0, 1)
+          end
+        end
+      end
+    end
+
+    -- b) REAL Poor/Contaminated/Water-Mixed Fuel Exhaust Smoke (BeamNG particle IDs 40/41 dark soot or 34/39 sputter steam!)
+    local fuelSmoke = (fuelProfile and fuelProfile.smokeSeverity) or 0
+    if fuelSmoke >= 0.15 and obj and obj.addParticleByNodesRelative and #endNodes > 0 then
+      state._dirtySmokeTick = (state._dirtySmokeTick or 0) + dtClamped * (1.0 + fuelSmoke * 6.0) * (0.25 + 0.75 * engineLoad)
+      if state._dirtySmokeTick >= 1.0 then
+        state._dirtySmokeTick = 0
+        local pType
+        if fuelProfile and fuelProfile.qualityId == "water_mixed" then
+          pType = airspeed < 10 and 34 or 39 -- white steamy sputter puffs!
+        else
+          pType = airspeed < 10 and 40 or 41 -- dark/grey impure fuel smoke!
+        end
+        for _, n in ipairs(endNodes) do
+          if not (obj.inWater and obj:inWater(n.finish)) then
+            obj:addParticleByNodesRelative(n.finish, n.start, rpm * -0.0004 - 2.5, pType, 0, 1)
+          end
+        end
+      end
+    end
+
+    -- c) REAL Audible Engine Knock / Ping Audio (BeamNG native event:>Vehicle>Failures>failure_engine_knock!)
+    local bearingKnockSev = (state.bearingWearPct > 55) and clampVal((state.bearingWearPct - 55) / 45, 0, 1) or 0
+    local starveKnockSev = (state.oilLevelPct < 20) and clampVal((20 - state.oilLevelPct) / 20, 0, 1) or 0
+    local detKnockSev = (knockRisk > 0.56) and clampVal((knockRisk - 0.56) / 0.44, 0, 1) or 0
+    local knockAudioSev = max(bearingKnockSev, max(starveKnockSev, detKnockSev))
+    if knockAudioSev > 0.05 and sounds and sounds.playSoundOnceFollowNode and device.engineNodeID then
+      state._knockAudioTick = (state._knockAudioTick or 0) + dtClamped * rpm * 0.0065 * (0.45 + 0.55 * knockAudioSev)
+      if state._knockAudioTick >= 1.0 then
+        state._knockAudioTick = 0
+        local vol = clampVal(0.28 + knockAudioSev * 0.72, 0.25, 1.0)
+        sounds.playSoundOnceFollowNode("event:>Vehicle>Failures>failure_engine_knock", device.engineNodeID, vol)
+        state._knockAudioCount = (state._knockAudioCount or 0) + 1
+      end
+    end
+  else
+    state.knockRetardCoef = 1.0
   end
 
   state.stressRate = round1(stressRate)
   state.knockRisk = round2(knockRisk)
 
-  -- 5) Apply Real Physical Wear Consequences to BeamNG combustionEngine!
-  local w = state.wearPercent * 0.01 -- 0.0 .. 1.0
-  -- Mechanical friction rises progressively with wear (1.0 -> 1.32 static, 1.0 -> 1.38 dynamic)
-  state.frictionAddCoef = 1.0 + w * 0.10 + w * w * 0.22
-  state.dynamicFrictionAddCoef = 1.0 + w * 0.12 + w * w * 0.26
-  -- Idle becomes rougher as engine wears (1.0 -> 5.5x roughness)
-  state.idleRoughnessCoef = 1.0 + w * 1.2 + w * w * 3.3
-  -- Compression / blow-by power loss begins subtly above 25% wear (up to -12% at 100% wear)
-  if w > 0.25 then
-    local excessW = (w - 0.25) / 0.75
-    state.powerCoef = 1.0 - excessW * excessW * 0.12
-  else
-    state.powerCoef = 1.0
-  end
-
-  -- Write to BeamNG's native wear coefficients (preserving BeamNG's independent damageFrictionCoef!)
+  -- Sync derived physical wear/oil/fault metrics & write native BeamNG wear coefficients
+  syncPhysicalOutputs(state, device, hasFI, fuelProfile)
   device.wearFrictionCoef = state.frictionAddCoef
   device.wearDynamicFrictionCoef = state.dynamicFrictionAddCoef
   device.wearIdleAVReadErrorRangeCoef = state.idleRoughnessCoef
-
-  -- Severe wear (>72%) introduces occasional subtle misfire via BeamNG's native slowIgnitionErrorChance
-  if w > 0.72 and not device.isBroken then
-    local misfireChance = ((w - 0.72) / 0.28) * 0.12
-    device.slowIgnitionErrorChance = max(device.slowIgnitionErrorChance or 0, misfireChance)
-  end
 end
 
 return M

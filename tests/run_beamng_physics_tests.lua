@@ -53,6 +53,9 @@ end
 local triggeredEvents = {}
 local geQueuedCommands = {}
 local activePowertrainDevices = {}
+local playedSfxCalls = {}
+local spawnedParticles = {}
+local playedFollowSounds = {}
 
 objectId = 101
 playerInfo = { firstPlayerSeated = true, anyPlayerSeated = true }
@@ -67,14 +70,18 @@ obj = {
   getGroundSpeed = function() return 20.0 end,
   inWater = function() return false end,
   applyTorqueAxisCouple = nop,
-  addParticleByNodesRelative = nop,
+  addParticleByNodesRelative = function(_, n1, n2, vel, pType, w, cnt)
+    table.insert(spawnedParticles, { n1 = n1, n2 = n2, pType = pType })
+  end,
   createSFXSource = function() return 1 end,
   createSFXSource2 = function() return 1 end,
   setVolume = nop,
   setVolumePitch = nop,
   setVolumePitchCT = nop,
   playSFX = nop,
-  playSFXOnceCT = nop,
+  playSFXOnceCT = function(_, sample, node, vol, pitch, color, delay)
+    table.insert(playedSfxCalls, { sample = sample, node = node, vol = vol, pitch = pitch, color = color })
+  end,
   stopSFX = nop,
   cutSFX = nop,
   queueGameEngineLua = function(_, cmd)
@@ -82,11 +89,14 @@ obj = {
   end
 }
 
+local sentMessages = {}
 guihooks = {
   trigger = function(name, data)
     triggeredEvents[name] = data
   end,
-  message = nop,
+  message = function(msg, ttl, category, icon)
+    table.insert(sentMessages, { msg = msg, ttl = ttl, category = category, icon = icon })
+  end,
   messageForSeatedPlayers = nop,
   send = nop
 }
@@ -96,7 +106,9 @@ sounds = {
   usesOldCustomSounds = false,
   hzToFMODHz = function(x) return x end,
   createSoundObj = function() return { setVolumePitch = nop } end,
-  playSoundOnceFollowNode = nop,
+  playSoundOnceFollowNode = function(event, node, vol)
+    table.insert(playedFollowSounds, { event = event, node = node, vol = vol })
+  end,
   disableOldEngineSounds = nop
 }
 bdebug = { clearTypeNodeDebugText = nop, setNodeDebugText = nop }
@@ -117,6 +129,9 @@ damageTracker = {
 }
 
 electrics = {
+  setIgnitionLevel = function(lvl)
+    electrics.values.ignitionLevel = lvl
+  end,
   values = {
     ignitionLevel = 2,
     throttle = 0,
@@ -187,6 +202,9 @@ local function makeEngineVehicle(spec)
   damageState = {}
   triggeredEvents = {}
   geQueuedCommands = {}
+  playedSfxCalls = {}
+  spawnedParticles = {}
+  playedFollowSounds = {}
 
   electrics.values.ignitionLevel = 2
   electrics.values.throttle = 0
@@ -665,6 +683,13 @@ do
     thermalProtectionMode = "strict"
   }
   ecu.applyCustomMap(customPayload, true)
+  ecu.setRevLimiterConfig({ style = "bee_r_stutter", soundBank = "inline5", cutRateHz = 22, rpmDrop = 95, flameIntensityPct = 80, soundVolumePct = 90 }, false)
+  ecu.setExhaustValveConfig({ mode = "auto", tone = "raspy", manualPct = 40, autoOpenRPM = 3200, autoOpenThrottlePct = 55 }, false)
+  ecu.setColdStartConfig({ enabled = true, startColdOnSpawn = false, ambientMode = "chilly", coldProtection = true, loudCatWarmup = true })
+  ecu.setRaceFuel("pump_87", false)
+  ecu.setFuelQuality("aged", false)
+  ecu.setWearConfig({ wearRateMode = "fast", oilGrade = "10w60" })
+  ecu.applyWearPreset("high_mileage")
 
   -- Execute the queued GE save command on real universalEcuManager!
   local mgr = require("universalEcuManager")
@@ -682,11 +707,17 @@ do
   }
   scenetree = { findObjectById = be.getObjectByID }
 
+  local allCmdsValid = true
   for _, cmd in ipairs(geQueuedCommands) do
     local fn, err = loadstring(cmd)
-    check(fn ~= nil, "Queued GE command valid Lua")
-    if fn then fn() end
+    if not fn then
+      allCmdsValid = false
+      print("    [ERR] Invalid GE cmd: " .. tostring(err))
+    else
+      fn()
+    end
   end
+  check(allCmdsValid and #geQueuedCommands >= 5, "All queued GE save commands compile & execute cleanly")
 
   -- Now spawn a brand-new instance of the same vehicle and simulate GE profile load!
   local ecu2, dev2 = makeEngineVehicle(vehicles.turbo_vivace)
@@ -694,10 +725,24 @@ do
   local pKey = ecu2.getDebugState().payload.vehicleInfo.profileKey
   mgr.onVehicleRequestProfile(objectId, pKey, "mainEngine")
 
-  local restored = ecu2.getDebugState().payload.activeConfig
+  local restoredPayload = ecu2.getDebugState().payload
+  local restored = restoredPayload.activeConfig
   check(restored.stageId == "custom" and restored.revLimiterRPM == 7550 and restored.turboTargetPSI == 20.5 and restored.thermalProtectionMode == "strict",
     string.format("Saved Custom profile auto-restored on fresh vehicle spawn (stage=%s, boost=%.1f PSI, rev=%d RPM, prot=%s)",
       restored.stageId, restored.turboTargetPSI, restored.revLimiterRPM, restored.thermalProtectionMode))
+  check(restoredPayload.revLimiter.config.style == "bee_r_stutter"
+    and restoredPayload.revLimiter.config.soundBank == "inline5"
+    and restoredPayload.exhaustValve.config.mode == "auto"
+    and restoredPayload.exhaustValve.config.tone == "raspy"
+    and restoredPayload.coldStart.config.ambientMode == "chilly"
+    and restoredPayload.raceFuel.fuelId == "pump_87"
+    and restoredPayload.raceFuel.qualityId == "aged"
+    and restoredPayload.raceFuel.activeSource == "wear"
+    and restoredPayload.wear.oilGrade == "10w60"
+    and restoredPayload.wear.wearRateMode == "fast"
+    and restoredPayload.wear.ringWearPct >= 35
+    and restoredPayload.wear.oilLevelPct <= 70,
+    "All v1.0 & Engine Wear settings (Rev Limiter, Valve, Cold Start, Fuel Quality, Oil Grade, Subsystem Wear) persist & auto-restore")
 end
 
 -- ============================================================================
@@ -720,13 +765,620 @@ do
   ecu.updateGFX(1/60)
   ecu.setStage("stage3", false)
   ecu.updateGFX(1/60)
+  ecu.setRevLimiterConfig({ style = "gunshot_flames", soundBank = "gunshot_race", cutRateHz = 14, rpmDrop = 180, flameIntensityPct = 90, soundVolumePct = 90 }, false)
+  ecu.cycleRevLimiterStyle()
+  ecu.setExhaustValveConfig({ mode = "open", tone = "straight", manualPct = 100, autoOpenRPM = 3200, autoOpenThrottlePct = 60 }, false)
+  ecu.cycleExhaustValveMode()
+  ecu.setRaceFuel("e85", false)
+  ecu.setFuelQuality("contaminated", false)
+  ecu.setWearConfig({ wearRateMode = "fast", oilGrade = "10w60" })
+  ecu.applyWearPreset("oil_burner")
+  ecu.updateGFX(1/60)
+  ecu.changeOil()
+  ecu.serviceIgnition()
+  ecu.serviceRingsAndSeals()
+  ecu.setColdStartConfig({ enabled = true, startColdOnSpawn = false, ambientMode = "freezing", coldProtection = true, loudCatWarmup = true })
+  ecu.triggerColdStart(false)
+  ecu.updateGFX(1/60)
   ecu.setThermalProtectionMode("strict")
   ecu.setGearBoost(true, { [1]=70, [2]=85, [3]=95, [4]=100, [5]=100, [6]=100 })
   ecu.serviceEngine()
   ecu.setStage("stock", false)
   ecu.updateGFX(1/60)
   setmetatable(_G, origMT)
-  check(#leakedGlobals == 0, "Zero accidental global writes across all ECU operations" .. (#leakedGlobals > 0 and (" (leaked: " .. table.concat(leakedGlobals, ", ") .. ")") or ""))
+  check(#leakedGlobals == 0, "Zero accidental global writes across all core + v1.0 ECU operations" .. (#leakedGlobals > 0 and (" (leaked: " .. table.concat(leakedGlobals, ", ") .. ")") or ""))
+end
+
+-- ============================================================================
+-- TEST 9: v1.0 ADVANCED REV LIMITER (CUT PHYSICS, FMOD SFX, FLAMES, BEE*R, DIESEL)
+-- ============================================================================
+print("\n=== TEST 9: v1.0 ADVANCED REV LIMITER (SOUND, CUT STYLES, FLAMES, BEE*R) ===")
+do
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  -- Spy on setExhaustGainMufflingOffsetRevLimiter
+  local limiterOffsetHistory = {}
+  dev.setExhaustGainMufflingOffsetRevLimiter = function(_, muf, gain)
+    table.insert(limiterOffsetHistory, { muf = muf, gain = gain })
+  end
+
+  -- 1) Gunshot & Flames style with Race Gunshot bank
+  ecu.setRevLimiterConfig({
+    style = "gunshot_flames",
+    soundBank = "gunshot_race",
+    cutRateHz = 14,
+    rpmDrop = 160,
+    flameIntensityPct = 100,
+    soundVolumePct = 100
+  }, false)
+  local ctx = ecu.getDebugState().activeContext
+  local redlineAV = dev.revLimiterAV
+  playedSfxCalls = {}
+  dev.continuousAfterFireFuel = 0
+
+  -- Simulate hitting redline repeatedly at WOT (2000Hz physics + 60Hz GFX)
+  local sawZeroCut = false
+  local sawPowerRestore = false
+  for frame = 1, 25 do
+    for _ = 1, 33 do
+      local outThr = dev:applyRevLimiter(redlineAV + 2.0, 1.0, 1/2000)
+      if outThr == 0 then sawZeroCut = true end
+      if outThr > 0.9 then sawPowerRestore = true end
+    end
+    ecu.updateGFX(1/60)
+  end
+
+  check(sawZeroCut and sawPowerRestore, "Gunshot rev limiter cycles cleanly between hard ignition cut (0) and bounce restore (>0.9)")
+  check(ctx.revState.cutEventsCount >= 3, "Gunshot rev limiter recorded multiple distinct cut pulses (" .. ctx.revState.cutEventsCount .. ")")
+  check(#playedSfxCalls >= 1 and playedSfxCalls[1].sample == "event:>Vehicle>Afterfire>v8_crossflow_02>muffled>race_single",
+    "Real BeamNG FMOD gunshot SFX fired (" .. (#playedSfxCalls > 0 and playedSfxCalls[1].sample or "none") .. ", count=" .. #playedSfxCalls .. ")")
+  check((dev.continuousAfterFireFuel or 0) > 0.5,
+    string.format("Gunshot rev limiter triggers real tailpipe flame fuel (continuousAfterFireFuel=%.2f)", dev.continuousAfterFireFuel or 0))
+  check(#limiterOffsetHistory >= 1 and limiterOffsetHistory[1].muf < 0 and limiterOffsetHistory[1].gain > 0,
+    "Dynamic exhaust limiter tone offset engages during active cut")
+
+  -- Cooldown off redline (~0.2s) -> limiter audio offset resets cleanly back to (0, 0)
+  dev.revLimiterWasActiveTimer = 1.0
+  dev:applyRevLimiter(redlineAV * 0.5, 0.2, 1/2000)
+  for _ = 1, 12 do ecu.updateGFX(1/60) end
+  local lastOff = limiterOffsetHistory[#limiterOffsetHistory]
+  check(lastOff and lastOff.muf == 0 and lastOff.gain == 0,
+    "Exhaust limiter tone offset resets cleanly to (0, 0) when off redline")
+
+  -- 2) Bee*R Dual-Stage Pre-Cut Rumble Band (220 RPM below redline!)
+  ecu.setRevLimiterConfig({
+    style = "bee_r_stutter",
+    soundBank = "motorsport_i4",
+    cutRateHz = 22,
+    rpmDrop = 95,
+    flameIntensityPct = 80,
+    soundVolumePct = 90
+  }, false)
+  local preBandAV = dev.revLimiterAV - (110 * 0.104719755) -- 110 RPM below redline (inside 220 RPM pre-cut window)
+  local sawPreStutter = false
+  for _ = 1, 200 do
+    local tOut = dev:applyRevLimiter(preBandAV, 1.0, 1/2000)
+    if tOut < 0.3 then sawPreStutter = true end
+  end
+  check(sawPreStutter, "Bee*R dual-stage limiter triggers pre-cut stutter 110 RPM below redline")
+
+  -- 3) Diesel Popcorn Hardcut: emits black smoke puff particles and ZERO petrol flames!
+  local ecuD, devD = makeEngineVehicle(vehicles.diesel_vivace)
+  ecuD.setRevLimiterConfig({
+    style = "popcorn_diesel",
+    soundBank = "popcorn_crackle",
+    cutRateHz = 15,
+    rpmDrop = 85,
+    flameIntensityPct = 100, -- must be clamped to 0 on diesel!
+    soundVolumePct = 95
+  }, false)
+  playedSfxCalls = {}
+  spawnedParticles = {}
+  playedFollowSounds = {}
+  devD.continuousAfterFireFuel = 0
+  for frame = 1, 20 do
+    for _ = 1, 33 do
+      devD:applyRevLimiter(devD.revLimiterAV + 1.5, 1.0, 1/2000)
+    end
+    ecuD.updateGFX(1/60)
+  end
+  local sawDieselSmoke = false
+  for _, p in ipairs(spawnedParticles) do
+    if p.pType == 42 or p.pType == 43 then sawDieselSmoke = true end
+  end
+  check((devD.continuousAfterFireFuel or 0) == 0 and sawDieselSmoke and #playedSfxCalls >= 1,
+    "Diesel popcorn hardcut fires popcorn SFX & diesel black smoke puffs with zero petrol flames")
+end
+
+-- ============================================================================
+-- TEST 10: v1.0 AFTERMARKET EXHAUST VALVE CONTROLLER (FMOD AUDIO + BACKPRESSURE)
+-- ============================================================================
+print("\n=== TEST 10: v1.0 AFTERMARKET EXHAUST VALVE CONTROLLER ===")
+do
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  -- Attach realistic BeamNG soundConfiguration + spy on setEngineSoundParameterList
+  local fmodUpdates = {}
+  dev.engineSoundIDExhaust = 2
+  dev.soundConfiguration = {
+    exhaust = {
+      params = {
+        base_muffled = 0.55,
+        mufflingOffset = 0,
+        gainOffset = 0,
+        eq_a_gain = 0, eq_b_gain = 0, eq_c_gain = 0, eq_d_gain = 0, eq_e_gain = 0
+      }
+    }
+  }
+  dev.setEngineSoundParameterList = function(_, soundId, params, tag)
+    table.insert(fmodUpdates, {
+      soundId = soundId,
+      tag = tag,
+      mufflingOffset = params.mufflingOffset,
+      gainOffset = params.gainOffset,
+      eq_a = params.eq_a_gain,
+      eq_d = params.eq_d_gain
+    })
+  end
+
+  -- 1) Closed (Quiet) valve mode
+  ecu.setExhaustValveConfig({ mode = "closed", tone = "oem", manualPct = 0, autoOpenRPM = 3400, autoOpenThrottlePct = 62 }, false)
+  for _ = 1, 50 do ecu.updateGFX(1/30) end
+  local closedHP = ecu.getDebugState().payload.comparison.current.maxPowerHP
+  local closedFmod = fmodUpdates[#fmodUpdates]
+  local closedAf = dev.instantAfterFireCoef
+
+  -- 2) Straight-Pipe Open + Straight EQ tone
+  ecu.setExhaustValveConfig({ mode = "open", tone = "straight", manualPct = 100, autoOpenRPM = 3400, autoOpenThrottlePct = 62 }, false)
+  for _ = 1, 50 do ecu.updateGFX(1/30) end
+  local openHP = ecu.getDebugState().payload.comparison.current.maxPowerHP
+  local openFmod = fmodUpdates[#fmodUpdates]
+  local openAf = dev.instantAfterFireCoef
+
+  print(string.format("    [Exhaust Valve] Closed: muf=%+.2f gain=%+.1fdB HP=%.1f AF=%.2f | Open(Straight): muf=%+.2f gain=%+.1fdB EQ_D=%+.1f HP=%.1f AF=%.2f",
+    closedFmod.mufflingOffset, closedFmod.gainOffset, closedHP, closedAf,
+    openFmod.mufflingOffset, openFmod.gainOffset, openFmod.eq_d, openHP, openAf))
+
+  check(closedFmod.mufflingOffset > 0.15 and closedFmod.gainOffset < -2.0,
+    "Closed valve increases real FMOD muffling & attenuates exhaust gain")
+  check(openFmod.mufflingOffset < -0.35 and openFmod.gainOffset > 2.5 and openFmod.eq_d > 2.5,
+    "Straight-Pipe Open valve reduces real FMOD muffling, boosts gain & applies 5-band EQ")
+  check(openAf > closedAf * 4.0,
+    "Open exhaust valve amplifies overrun/afterfire acoustics vs muted Closed valve")
+  check(openHP > closedHP + 3.0,
+    string.format("Reduced exhaust backpressure yields realistic subtle dyno gain (Closed %.1f -> Open %.1f HP)", closedHP, openHP))
+
+  -- 3) Smart Auto mode: stays quiet at low RPM/cruise, snaps 100% open above threshold RPM!
+  ecu.setExhaustValveConfig({ mode = "auto", tone = "deep", manualPct = 50, autoOpenRPM = 3500, autoOpenThrottlePct = 65 }, false)
+  dev.outputAV1 = 1800 * 0.104719755
+  electrics.values.throttle = 0.15
+  for _ = 1, 60 do ecu.updateGFX(1/30) end
+  local autoCruisePct = ecu.getDebugState().payload.exhaustValve.openPct
+
+  dev.outputAV1 = 4800 * 0.104719755
+  electrics.values.throttle = 0.85
+  for _ = 1, 60 do ecu.updateGFX(1/30) end
+  local autoWotPct = ecu.getDebugState().payload.exhaustValve.openPct
+
+  check(autoCruisePct <= 20 and autoWotPct >= 95,
+    string.format("Smart Auto valve stays quiet cruising (%d%%) and snaps open under load/RPM (%d%%)", autoCruisePct, autoWotPct))
+end
+
+-- ============================================================================
+-- TEST 11: v1.0 RACE FUEL SELECTOR (OCTANE POWER, BOOST, E85 BURN, COOLING, AFR)
+-- ============================================================================
+print("\n=== TEST 11: v1.0 RACE FUEL SELECTOR (PETROL & DIESEL REAL PHYSICS) ===")
+do
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  -- Warm up engine to normal operating temp (matches BeamNG startPreHeated = 80C)
+  dev.thermals.oilTemperature = 82
+  dev.thermals.coolantTemperature = 84
+  dev.thermals.cylinderWallTemperature = 92
+  dev.thermals.engineBlockTemperature = 80
+  ecu.setStage("stage2", false)
+
+  local function resetWarmDynoTemps()
+    dev.thermals.oilTemperature = 82
+    dev.thermals.coolantTemperature = 84
+    dev.thermals.cylinderWallTemperature = 92
+    dev.thermals.engineBlockTemperature = 80
+  end
+
+  -- 1) Low-octane 91 RON vs Standard 95 RON vs E85 vs C16/Meth
+  resetWarmDynoTemps()
+  ecu.setRaceFuel("pump_91", false)
+  local hp91 = ecu.getDebugState().payload.comparison.current.maxPowerHP
+  simulateSteadyState(ecu, dev, 5200, 4, 1.0, 1.4)
+  local burn91 = dev.spentEnergy
+  local heat91 = ecu.getDebugState().activeContext.wearState.extraHeatWatts
+  local knock91 = ecu.getDebugState().activeContext.wearState.knockRisk
+  local afr91 = ecu.getDebugState().activeContext.telemetryState.estimatedAfr
+
+  resetWarmDynoTemps()
+  ecu.setRaceFuel("pump_95", false)
+  local hp95 = ecu.getDebugState().payload.comparison.current.maxPowerHP
+  local invEff95 = dev.invBurnEfficiencyTable[100]
+  simulateSteadyState(ecu, dev, 5200, 4, 1.0, 1.4)
+  local burn95 = dev.spentEnergy
+
+  resetWarmDynoTemps()
+  ecu.setRaceFuel("e85", false)
+  local hpE85 = ecu.getDebugState().payload.comparison.current.maxPowerHP
+  local invEffE85 = dev.invBurnEfficiencyTable[100]
+  local ratingE85 = dev.maxTorqueRating
+  simulateSteadyState(ecu, dev, 5200, 4, 1.0, 1.4)
+  local burnE85 = dev.spentEnergy
+  local heatE85 = ecu.getDebugState().activeContext.wearState.extraHeatWatts
+  local knockE85 = ecu.getDebugState().activeContext.wearState.knockRisk
+  local afrE85 = ecu.getDebugState().activeContext.telemetryState.estimatedAfr
+
+  ecu.setRaceFuel("c16_meth", false)
+  local hpC16 = ecu.getDebugState().payload.comparison.current.maxPowerHP
+
+  print(string.format("    [Petrol Fuel Dyno S2] 91 RON: %.1f HP | 95 RON: %.1f HP | E85: %.1f HP | C16/Meth: %.1f HP",
+    hp91, hp95, hpE85, hpC16))
+  print(string.format("    [E85 Physics vs 91/95] invEff=%.2fx Burn=%.2fx | Heat 91=%dW vs E85=%dW | Knock 91=%.2f vs E85=%.2f | AFR 91=%.1f vs E85=%.1f",
+    invEffE85 / math.max(invEff95, 1e-6), burnE85 / math.max(burn95, 1), heat91, heatE85, knock91, knockE85, afr91, afrE85))
+
+  check(hp91 < hp95 and hpE85 > hp95 * 1.05 and hpC16 > hpE85,
+    "Monotonic real dyno power across fuel grades (91 RON < 95 RON < E85 < C16/Meth)")
+  check(math.abs((invEffE85 / invEff95) - 1.30) < 0.02 and burnE85 > burn95 * 1.35 and burnE85 < burn95 * 1.75,
+    string.format("E85 authentic +30%% invBurnEfficiency (%.2fx) & realistic total WOT burn (%.2fx vs 95 RON)",
+      invEffE85 / invEff95, burnE85 / math.max(burn95, 1)))
+  check(heatE85 < heat91 - 2000,
+    string.format("E85 evaporative charge cooling lowers real combustion heat load (%dW vs %dW on 91 RON)", heatE85, heat91))
+  check(knockE85 < knock91,
+    string.format("High-octane E85 reduces real knockRisk (%.2f vs %.2f on 91 RON)", knockE85, knock91))
+  check(afrE85 >= 6.8 and afrE85 <= 8.5 and afr91 >= 10.5 and afr91 <= 12.2 and afr91 > afrE85 + 3.0,
+    string.format("Wideband WOT AFR reflects true fuel stoichiometry (E85 %.1f:1 vs Petrol %.1f:1)", afrE85, afr91))
+  -- Also check light-load cruise stoichiometry (~9.8:1 E85 vs ~14.7:1 Petrol)
+  ecu.setRaceFuel("e85", false)
+  simulateSteadyState(ecu, dev, 2600, 4, 0.015, 1.5)
+  local afrE85Cruise = ecu.getDebugState().activeContext.telemetryState.estimatedAfr
+  ecu.setRaceFuel("pump_95", false)
+  simulateSteadyState(ecu, dev, 2600, 4, 0.015, 0.8)
+  local afr95Cruise = ecu.getDebugState().activeContext.telemetryState.estimatedAfr
+  check(afrE85Cruise >= 9.3 and afrE85Cruise <= 10.1 and afr95Cruise >= 14.0 and afr95Cruise <= 15.1,
+    string.format("Wideband light-cruise AFR tracks true stoichiometry (E85 %.1f:1 vs 95 RON %.1f:1 @ %.0f%% load)",
+      afrE85Cruise, afr95Cruise, (dev.engineLoad or 0) * 100))
+  check(ratingE85 > vehicles.turbo_vivace.mainEngine.maxTorqueRating * 1.08,
+    "High-octane race fuel expands knock-limited mechanical torque margin")
+
+  -- 2) Diesel Fuel Selector: Std Diesel vs Race Diesel + Water-Meth (WMI)
+  local ecuD, devD = makeEngineVehicle(vehicles.diesel_vivace)
+  ecuD.setStage("stage2", false)
+  ecuD.setRaceFuel("diesel_std", false)
+  local hpDStd = ecuD.getDebugState().payload.comparison.current.maxPowerHP
+  simulateSteadyState(ecuD, devD, 3200, 4, 1.0, 1.2)
+  local heatDStd = ecuD.getDebugState().activeContext.wearState.extraHeatWatts
+
+  ecuD.setRaceFuel("diesel_water_meth", false)
+  local hpDWmi = ecuD.getDebugState().payload.comparison.current.maxPowerHP
+  simulateSteadyState(ecuD, devD, 3200, 4, 1.0, 1.2)
+  local heatDWmi = ecuD.getDebugState().activeContext.wearState.extraHeatWatts
+
+  check(hpDWmi > hpDStd * 1.08 and heatDWmi < heatDStd - 1000,
+    string.format("Diesel + Water-Meth boosts power (%.1f -> %.1f HP) while dropping heat load (%dW -> %dW)",
+      hpDStd, hpDWmi, heatDStd, heatDWmi))
+end
+
+-- ============================================================================
+-- TEST 12: v1.0 REALISTIC COLD START (SOAK, FLARE, CAT BARK, VISCOSITY, GUARD)
+-- ============================================================================
+print("\n=== TEST 12: v1.0 REALISTIC COLD START SIMULATION ===")
+do
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  -- Warm up engine to normal operating temp (matches BeamNG startPreHeated = 80C)
+  dev.thermals.oilTemperature = 82
+  dev.thermals.coolantTemperature = 84
+  dev.thermals.cylinderWallTemperature = 92
+  dev.thermals.engineBlockTemperature = 80
+  ecu.setStage("stage2", false)
+  ecu.setColdStartConfig({
+    enabled = true,
+    startColdOnSpawn = false,
+    ambientMode = "freezing", -- -10 C
+    coldProtection = true,
+    loudCatWarmup = true
+  })
+
+  -- First verify E85 increases freezing crank duration vs 95 RON!
+  ecu.setRaceFuel("pump_95", false)
+  ecu.triggerColdStart(false)
+  local crank95 = dev.starterThrottleKillTime
+  ecu.setRaceFuel("e85", false)
+  ecu.triggerColdStart(false)
+  local crankE85 = dev.starterThrottleKillTime
+  check(crankE85 > crank95 + 0.15,
+    string.format("Freezing cold soak extends starter crank time further on E85 (%.2fs vs %.2fs on 95 RON)", crankE85, crank95))
+  check(dev.thermals.oilTemperature == -10 and dev.thermals.coolantTemperature == -10,
+    "triggerColdStart drops real BeamNG thermal oil & coolant temperatures to -10 C")
+
+  -- Simulate fresh startup into FLARE phase (engine fires up from off_cold!)
+  spawnedParticles = {}
+  dev.outputAV1 = 1100 * 0.104719755
+  dev.ignitionCoef = 1.0
+  dev.isDisabled = false
+  dev.isStalled = false
+  for _ = 1, 20 do ecu.updateGFX(1/30) end
+
+  local ctx = ecu.getDebugState().activeContext
+  local csFlare = ctx.coldState
+  local flareIdleRPM = dev.idleAVOverwrite * 9.549296596425384
+  print(string.format("    [Cold Start Flare @ -10C] phase=%s idleOverwrite=%.0f RPM (base %d) friction=%.3f fuelCoef=%.2f guardRPM=%s stumble=%.3f",
+    csFlare.phase, flareIdleRPM, ctx.baseline.idleRPM, dev.wearFrictionCoef, dev.invBurnEfficiencyCoef,
+    tostring(csFlare.coldRevLimitRPM), dev.slowIgnitionErrorChance or 0))
+
+  check(csFlare.phase == "flare" and flareIdleRPM > ctx.baseline.idleRPM + 350,
+    string.format("Cold startup flare raises real idleAVOverwrite (%.0f RPM vs %d base)", flareIdleRPM, ctx.baseline.idleRPM))
+  check(dev.wearFrictionCoef > 1.25 and dev.invBurnEfficiencyCoef > 1.15,
+    "Cold oil viscosity raises real engine friction & cold fuel enrichment (>1.15x)")
+  check(dev.isTempRevLimiterActive == true and csFlare.coldBoostDerateFrac >= 0.45,
+    "Cold Engine Guard engages real soft temp rev limiter & boost cap while oil is -10 C")
+  check((dev.slowIgnitionErrorChance or 0) > 0.01,
+    "Freezing cold cylinder walls + E85 introduce subtle startup combustion stumble")
+
+  -- Advance past 2.4s into Catalyst Warm-Up phase -> loud cat bark opens exhaust valve & emits condensation steam!
+  for _ = 1, 120 do ecu.updateGFX(1/30) end
+  local csCat = ctx.coldState
+  local sawCondensation = false
+  for _, p in ipairs(spawnedParticles) do
+    if p.pType == 46 or p.pType == 47 then sawCondensation = true end
+  end
+  check(csCat.phase == "cat_warmup" and csCat.barkFrac > 0.4 and ctx.valveState.valveOpenFrac > 0.50,
+    string.format("Catalyst warm-up phase generates exhaust bark (%.2f) opening exhaust valve (%.0f%%)", csCat.barkFrac, ctx.valveState.valveOpenFrac * 100))
+  check(sawCondensation, "Cold exhaust emits real condensation steam vapor particles at tailpipe nodes")
+
+  -- Warm engine fully back up to 82 C -> ALL cold interventions & stumble clear cleanly!
+  dev.thermals.oilTemperature = 82
+  dev.thermals.coolantTemperature = 84
+  dev.thermals.cylinderWallTemperature = 92
+  dev.thermals.engineBlockTemperature = 80
+  dev.thermals.exhaustTemperature = 320
+  for _ = 1, 30 do ecu.updateGFX(1/30) end
+  check(ctx.coldState.phase == "warm"
+    and dev.idleAVOverwrite == 0
+    and dev.wearFrictionCoef == 1.0
+    and dev.invBurnEfficiencyCoef == 1.0
+    and dev.isTempRevLimiterActive == false
+    and (dev.slowIgnitionErrorChance or 0) == 0,
+    "Warming engine to 82 C cleanly exits cold start, clears idle overwrite, temp rev limiter, friction & stumble")
+
+  -- Verify triggerColdStart(true) cleanly shuts off ignition to Accessory mode (ignitionLevel = 1)
+  ecu.triggerColdStart(true)
+  check(electrics.values.ignitionLevel == 1 and dev.outputAV1 == 0,
+    "triggerColdStart(true) cools engine and sets ignition to Accessory (1) ready for realistic cold cranking")
+end
+
+-- ============================================================================
+-- TEST 13: ENGINE WEAR MENU (OIL BURNING BLUE SMOKE, KNOCK, POOR FUEL, REPAIRS)
+-- ============================================================================
+print("\n=== TEST 13: ENGINE WEAR MENU (OIL BURNING, LOW OIL KNOCK, POOR FUEL, REPAIRS) ===")
+do
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  dev.thermals.oilTemperature = 88
+  dev.thermals.coolantTemperature = 88
+  dev.thermals.cylinderWallTemperature = 95
+  dev.thermals.engineBlockTemperature = 85
+  ecu.setStage("stage2", false)
+
+  -- 1) Oil Burner condition: real blue oil smoke (36/38), real oil consumption, viscosity effect, & ring overhaul!
+  ecu.setWearConfig({ wearRateMode = "extreme", oilGrade = "5w30" })
+  ecu.applyWearPreset("oil_burner")
+  local ctx = ecu.getDebugState().activeContext
+  local burn5w30 = ctx.wearState.oilBurnLPer1000Km
+  ecu.setWearConfig({ oilGrade = "10w60" })
+  local burn10w60 = ctx.wearState.oilBurnLPer1000Km
+  check(burn5w30 > burn10w60 and burn10w60 > 0.5,
+    string.format("Thicker 10W-60 track oil measurably reduces oil burning on worn rings (%.2f -> %.2f L/1000km)", burn5w30, burn10w60))
+
+  local oilBefore = ctx.wearState.oilLevelPct
+  spawnedParticles = {}
+  simulateSteadyState(ecu, dev, 5200, 4, 0.85, 1.5)
+  local oilAfter = ctx.wearState.oilLevelPct
+  local sawBlueOilSmoke = false
+  for _, p in ipairs(spawnedParticles) do
+    if p.pType == 36 or p.pType == 38 then sawBlueOilSmoke = true end
+  end
+  local hasOilBurnFault = false
+  for _, f in ipairs(ctx.wearState.activeFaults) do
+    if f == "oil_burning" then hasOilBurnFault = true end
+  end
+  check(sawBlueOilSmoke and hasOilBurnFault and oilAfter < oilBefore,
+    string.format("Worn rings emit real BeamNG blue oil smoke (36/38) & consume real oil level (%.2f%% -> %.2f%%)", oilBefore, oilAfter))
+
+  -- Targeted repair: Rings & Seals Overhaul stops oil burning & restores compression without touching oil level!
+  local compWorn = ctx.wearState.powerCoef
+  ecu.serviceRingsAndSeals()
+  check(ctx.wearState.ringWearPct == 0 and ctx.wearState.fiWearPct == 0 and ctx.wearState.powerCoef > compWorn and ctx.wearState.oilBurnLPer1000Km < 0.35,
+    "Targeted Piston Rings & Seals Overhaul clears ring/turbo wear, restores compression & stops oil burning")
+
+  -- 2) Oil Starvation + Rod Bearing Knock -> REAL BeamNG failure_engine_knock sound & elevated friction!
+  ecu.applyWearPreset("neglected")
+  playedFollowSounds = {}
+  simulateSteadyState(ecu, dev, 4200, 3, 0.75, 1.0)
+  local sawKnockAudio = false
+  for _, s in ipairs(playedFollowSounds) do
+    if s.event == "event:>Vehicle>Failures>failure_engine_knock" then sawKnockAudio = true end
+  end
+  local starveFric = dev.wearFrictionCoef
+  check(sawKnockAudio and starveFric > 1.25,
+    string.format("Low oil + worn bearings fire real BeamNG engine knock audio & spike friction (%.3fx)", starveFric))
+
+  -- Targeted repair: Oil Change immediately restores 100% oil level & oil quality and reduces friction!
+  ecu.changeOil()
+  local oilAfterChange = ctx.wearState.oilLevelPct
+  local qualAfterChange = ctx.wearState.oilQualityPct
+  ecu.updateGFX(1/60)
+  check(oilAfterChange == 100 and qualAfterChange == 100 and dev.wearFrictionCoef < starveFric - 0.15,
+    string.format("Targeted Oil Change restores 100%% oil level/quality & cuts starvation friction (%.3f -> %.3f)", starveFric, dev.wearFrictionCoef))
+
+  -- 3) Poor Fuel Quality (Contaminated / Water-Mixed) & Low-Octane 87 RON Detonation!
+  ecu.serviceEngine()
+  ecu.setRaceFuel("pump_95", false)
+  ecu.setFuelQuality("clean", false)
+  local hpClean95 = ecu.getDebugState().payload.comparison.current.maxPowerHP
+
+  ecu.setRaceFuel("pump_87", false)
+  ecu.setFuelQuality("contaminated", false)
+  local hpDirty87 = ecu.getDebugState().payload.comparison.current.maxPowerHP
+  dev.thermals.oilTemperature = 90
+  dev.thermals.coolantTemperature = 90
+  dev.thermals.cylinderWallTemperature = 102
+  spawnedParticles = {}
+  playedFollowSounds = {}
+  simulateSteadyState(ecu, dev, 5400, 4, 1.0, 1.2)
+  local sawDirtySmoke = false
+  for _, p in ipairs(spawnedParticles) do
+    if p.pType == 40 or p.pType == 41 then sawDirtySmoke = true end
+  end
+  local sawDetKnock = false
+  for _, s in ipairs(playedFollowSounds) do
+    if s.event == "event:>Vehicle>Failures>failure_engine_knock" then sawDetKnock = true end
+  end
+  check(hpDirty87 < hpClean95 * 0.90 and (dev.slowIgnitionErrorChance or 0) >= 0.05 and sawDirtySmoke,
+    string.format("87 RON + Dirty fuel cuts power (%.1f -> %.1f HP), causes real misfires (%.1f%%) & emits dirty exhaust smoke",
+      hpClean95, hpDirty87, (dev.slowIgnitionErrorChance or 0) * 100))
+  check(ctx.wearState.knockRisk >= 0.55 and ctx.wearState.knockRetardCoef < 0.99 and sawDetKnock,
+    string.format("Low-octane 87 RON under Stage 2 boost spikes knockRisk (%.2f), pulls timing (%.3f) & triggers audible ping",
+      ctx.wearState.knockRisk, ctx.wearState.knockRetardCoef))
+
+  -- Water-mixed fuel emits white steamy sputter particles (34/39) and heavy misfires
+  ecu.setFuelQuality("water_mixed", false)
+  spawnedParticles = {}
+  simulateSteadyState(ecu, dev, 3400, 3, 0.70, 1.0)
+  local sawWaterSputter = false
+  for _, p in ipairs(spawnedParticles) do
+    if p.pType == 34 or p.pType == 39 then sawWaterSputter = true end
+  end
+  check(sawWaterSputter and (dev.slowIgnitionErrorChance or 0) >= 0.12,
+    "Water-mixed fuel triggers severe sputtering misfires (>=12%) & white steam exhaust puffs (34/39)")
+
+  -- Full rebuild + clean 95 RON fuel restores everything cleanly back to 100% healthy & zero faults!
+  ecu.setRaceFuel("pump_95", false)
+  ecu.serviceEngine()
+  local rebuilt = ecu.getDebugState().payload
+  check(rebuilt.wear.healthPercent == 100 and rebuilt.wear.oilLevelPct == 100 and rebuilt.raceFuel.qualityId == "clean" and #rebuilt.wear.activeFaults == 0,
+    "Full Engine Rebuild restores 100% health, 100% clean oil/fuel & clears all active faults")
+
+  -- 4) Mutual Exclusion Check between STAGE (Performance/Race) & WEAR (Sub-Normal/Poor) Fuel Selectors!
+  ecu.setRaceFuel("e85", false)
+  local rf1 = ecu.getDebugState().payload.raceFuel
+  check(rf1.fuelId == "e85" and rf1.qualityId == "clean" and rf1.activeSource == "stage",
+    "Selecting E85 in Stage activates Stage fuel & clean quality (activeSource=stage)")
+
+  -- Picking poor purity in Wear cancels Stage's E85!
+  ecu.setFuelQuality("contaminated", false)
+  local rf2 = ecu.getDebugState().payload.raceFuel
+  check(rf2.fuelId == "pump_95" and rf2.qualityId == "contaminated" and rf2.activeSource == "wear",
+    "Selecting Dirty fuel in Wear automatically cancels Stage E85 back to base petrol (activeSource=wear)")
+
+  -- Picking Race 110 in Stage cancels Wear's Dirty fuel!
+  ecu.setRaceFuel("race_110", false)
+  local rf3 = ecu.getDebugState().payload.raceFuel
+  check(rf3.fuelId == "race_110" and rf3.qualityId == "clean" and rf3.activeSource == "stage",
+    "Selecting Race 110 in Stage automatically cancels Wear Dirty fuel back to clean (activeSource=stage)")
+
+  -- Picking 87 RON in Wear cancels Stage's Race 110!
+  ecu.setRaceFuel("pump_87", false)
+  local rf4 = ecu.getDebugState().payload.raceFuel
+  check(rf4.fuelId == "pump_87" and rf4.activeSource == "wear",
+    "Selecting 87 RON in Wear automatically cancels Stage Race 110 (activeSource=wear)")
+
+  -- Clearing degraded fuel restores clean standard Stage baseline
+  ecu.clearDegradedFuel()
+  local rf5 = ecu.getDebugState().payload.raceFuel
+  check(rf5.fuelId == "pump_95" and rf5.qualityId == "clean" and rf5.activeSource == "stage",
+    "clearDegradedFuel cleanly restores standard 95 RON clean fuel (activeSource=stage)")
+
+  -- Diesel mutual exclusion (Race Diesel + WMI <-> 38 CN Heating Oil)
+  local ecuD = makeEngineVehicle(vehicles.diesel_vivace)
+  ecuD.setRaceFuel("diesel_water_meth", false)
+  check(ecuD.getDebugState().payload.raceFuel.activeSource == "stage", "Diesel WMI registers under Stage fuel tier")
+  ecuD.setRaceFuel("diesel_heating", false)
+  local rfd = ecuD.getDebugState().payload.raceFuel
+  check(rfd.fuelId == "diesel_heating" and rfd.activeSource == "wear",
+    "Diesel 38 CN Off-Spec Heating Oil cancels Stage WMI (activeSource=wear)")
+end
+
+-- ============================================================================
+-- TEST 14: NATIVE BEAMNG NOTIFICATIONS, LIVE MAP/BOOST/EXHAUST & UI TOGGLE HOTKEY
+-- ============================================================================
+print("\n=== TEST 14: NATIVE NOTIFICATIONS, LIVE CONTROLS & UI TOGGLE HOTKEY ===")
+do
+  local ecu, dev = makeEngineVehicle(vehicles.turbo_vivace)
+  ecu.setUiLang("tr")
+
+  local function lastMsg()
+    return sentMessages[#sentMessages]
+  end
+
+  local function assertNotified(fn, expectedIcon, label)
+    local before = #sentMessages
+    fn()
+    local after = #sentMessages
+    local m = lastMsg()
+    local ok = (after > before) and m and type(m.msg) == "string" and #m.msg > 0 and m.icon == expectedIcon
+    check(ok, string.format("%s -> icon=%s msg='%s'", label, tostring(m and m.icon), tostring(m and m.msg)))
+  end
+
+  -- Vehicle Lua notifications across ALL tabs
+  assertNotified(function() ecu.setStage("stage1", true) end, "powerGauge05", "Tuning Stage change notifies")
+  assertNotified(function()
+    local cfg = deepcopy(ecu.getDebugState().activeContext.activeConfig)
+    cfg.turboTargetPSI = (cfg.turboTargetPSI or 12) + 1.5
+    ecu.applyCustomMap(cfg, true, "MAP: Turbo Hedef Basınç → 16.5 PSI")
+  end, "powerGauge05", "MAP live slider commit notifies")
+  assertNotified(function()
+    ecu.setGearBoost(true, { [1] = 75, [2] = 88, [3] = 100 }, "Vites Boost G1 → %75")
+  end, "powerGauge05", "BOOST live slider commit notifies")
+  assertNotified(function() ecu.setRaceFuel("e85", true) end, "fuelPumpFilling", "Fuel selection notifies")
+  assertNotified(function() ecu.setFuelQuality("contaminated", true) end, "fuelPumpFilling", "Fuel purity selection notifies")
+  assertNotified(function() ecu.clearDegradedFuel() end, "fuelPumpFilling", "Clear degraded fuel notifies")
+  assertNotified(function()
+    ecu.setRevLimiterConfig({ style = "fast_rally", cutRateHz = 18, rpmDrop = 110 }, true, "Kesme Frekansı: 18 Hz")
+  end, "exhaustMuffler", "Exhaust Rev Limiter live update notifies")
+  assertNotified(function()
+    ecu.setExhaustValveConfig({ mode = "manual", tone = "deep", manualPct = 70 }, true, "Manuel Valf Açıklığı: 70%")
+  end, "exhaustMuffler", "Exhaust Valve live update notifies")
+  assertNotified(function()
+    ecu.setColdStartConfig({ enabled = true, startColdOnSpawn = true, ambientMode = "chilly", coldProtection = true, loudCatWarmup = true }, "Cold Start: Araç Soğuk Doğsun → AÇIK")
+  end, "coolantTemp", "Cold Start setting notifies")
+  assertNotified(function() ecu.setThermalProtectionMode("strict") end, "coolantTemp", "Thermal Protection mode notifies")
+  assertNotified(function() ecu.setWearConfig({ wearRateMode = "fast" }) end, "engine", "Wear Rate change notifies")
+  assertNotified(function() ecu.setWearConfig({ oilGrade = "10w60" }) end, "engine", "Oil Grade change notifies")
+  assertNotified(function() ecu.changeOil() end, "engine", "Oil Change notifies")
+  assertNotified(function() ecu.resetBenchmarks() end, "powerGauge05", "Dyno clear benchmarks notifies")
+  assertNotified(function() ecu.saveProfileNow() end, "cogs", "Save profile notifies")
+  assertNotified(function() ecu.resetProfileToFactory() end, "cogs", "Factory reset notifies")
+
+  -- Live silent mid-drag custom map update does NOT spam notifications while still applying physics!
+  local countBeforeSilent = #sentMessages
+  local cfgDrag = deepcopy(ecu.getDebugState().activeContext.activeConfig)
+  cfgDrag.revLimiterRPM = 7400
+  ecu.applyCustomMap(cfgDrag, false, false)
+  check(#sentMessages == countBeforeSilent and dev.maxRPM == 7400,
+    "Mid-drag MAP update applies live physics (7400 RPM) without spamming toasts")
+
+  -- GE Manager UI Toggle Hotkey (Alt+E -> universalEcuManager.toggleUiVisibility) & Gauge Toggle Pref
+  package.loaded["universalEcuManager"] = nil
+  local mgr = require("universalEcuManager")
+  mgr.setUiPrefs({ lang = "tr", unitPressure = "psi", unitPower = "hp", gaugesHidden = true }, "ECU: Üst göstergeler gizlendi", "powerGauge05")
+  check(triggeredEvents["UniversalEcuPrefs"] and triggeredEvents["UniversalEcuPrefs"].gaugesHidden == true and lastMsg().icon == "powerGauge05",
+    "Top-right + button hides gauges strip, persists pref & notifies")
+
+  -- Toggle UI hidden (Alt+E press 1)
+  local beforeHide = #sentMessages
+  local nowHidden = mgr.toggleUiVisibility()
+  local hideMsg = lastMsg()
+  check(nowHidden == true and triggeredEvents["UniversalEcuUiVisibility"] and triggeredEvents["UniversalEcuUiVisibility"].hidden == true
+    and #sentMessages > beforeHide and hideMsg.icon == "cogs" and hideMsg.msg:find("%[action=universalEcu_toggleUi%]") ~= nil,
+    "UI hide hotkey [Alt+E] hides UI completely & emits native binding toast")
+
+  -- Toggle UI restored (Alt+E press 2)
+  local beforeShow = #sentMessages
+  local afterRestore = mgr.toggleUiVisibility()
+  check(afterRestore == false and triggeredEvents["UniversalEcuUiVisibility"] and triggeredEvents["UniversalEcuUiVisibility"].hidden == false
+    and #sentMessages > beforeShow and lastMsg().icon == "cogs",
+    "UI hide hotkey [Alt+E] pressed while hidden restores UI & notifies")
 end
 
 print(string.format("\n========================================"))
