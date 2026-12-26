@@ -9,18 +9,18 @@
 <h3>Universal Auto-Calibrating Live Powertrain ECU Tuning System for BeamNG.drive v0.40+</h3>
 
 <p>
-  <a href="#-features">Features</a> •
-  <a href="#-ui-gallery">Screenshots</a> •
-  <a href="#-compatibility--calibration">Compatibility</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-hotkeys">Hotkeys</a> •
-  <a href="#-faq--troubleshooting">FAQ</a> •
-  <a href="#-roadmap">Roadmap</a> •
+  <a href="#features">Features</a> •
+  <a href="#ui-gallery">Screenshots</a> •
+  <a href="#compatibility--calibration">Compatibility</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#hotkeys">Hotkeys</a> •
+  <a href="#faq--troubleshooting">FAQ</a> •
+  <a href="#roadmap">Roadmap</a> •
   <a href="https://github.com/alpperen09/beamng-live-ecu-tuner/releases/latest">Download</a>
 </p>
 
 <p>
-  <a href="./README.md">🇹🇷 Türkçe</a> &nbsp;|&nbsp; <strong>🇬🇧 English</strong>
+  <a href="./README.md">Türkçe</a> &nbsp;|&nbsp; <strong>English</strong>
 </p>
 
 <br>
@@ -31,7 +31,7 @@
 
 ---
 
-## 🚀 Overview
+## Overview
 
 **BeamNG Live ECU Tuner (`v1.1.0`)** is a universal, physics-driven live ECU tuning mod for **BeamNG.drive v0.40+**. Without modifying any original game files, it automatically activates on stock and modded **Naturally Aspirated (NA) Petrol**, **Turbo Petrol**, **Turbo Diesel**, **NA Diesel**, **Supercharged** *(Roots / Screw / Centrifugal)*, and **Twincharged** combustion vehicles.
 
@@ -39,7 +39,7 @@ Rather than applying a flat global multiplier to every car, the built-in **Engin
 
 ---
 
-## 🖼️ UI Gallery
+## UI Gallery
 
 A 10-tab (5×2) live in-game AngularJS UI App supporting English & Turkish, PSI/BAR + HP/kW units, live auto-applying sliders, native BeamNG toast notifications, `-`/`+` compact HUD mode, and full `Alt + E` visibility toggle:
 
@@ -78,18 +78,18 @@ A 10-tab (5×2) live in-game AngularJS UI App supporting English & Turkish, PSI/
 
 ---
 
-## 🎬 In-Game Demo & Audio Showcase
+## In-Game Demo & Audio Showcase
 
 > [!NOTE]
 > Short in-game GIF/video clips are coming soon to showcase:
-> - **🔊 Rev Limiter & `LIMITER DELETE` Comparison:** `Gunshot`, `Bee*R Stutter`, `Popcorn (Diesel)`, and unlimited free-revving past redline.
-> - **🎺 Exhaust Valve Transitions:** Real-time FMOD tone shift across `Closed` → `Sport` → `Open Pipe`.
-> - **❄️ Realistic Cold Start (`-10°C`):** Extended cranking, high-idle Startup Flare, Catalyst Warm-Up bark, and tailpipe condensation steam.
-> - **💨 Engine Wear & Oil Burning:** Native blue oil smoke on worn piston rings and audible bearing knock under oil starvation.
+> - **Rev Limiter & `LIMITER DELETE` Comparison:** `Gunshot`, `Bee*R Stutter`, `Popcorn (Diesel)`, and unlimited free-revving past redline.
+> - **Exhaust Valve Transitions:** Real-time FMOD tone shift across `Closed` → `Sport` → `Open Pipe`.
+> - **Realistic Cold Start (`-10°C`):** Extended cranking, high-idle Startup Flare, Catalyst Warm-Up bark, and tailpipe condensation steam.
+> - **Engine Wear & Oil Burning:** Native blue oil smoke on worn piston rings and audible bearing knock under oil starvation.
 
 ---
 
-## ✨ Features
+## Features
 
 ### 10-Tab Live Interface (5×2 Layout)
 
@@ -108,44 +108,44 @@ A 10-tab (5×2) live in-game AngularJS UI App supporting English & Turkish, PSI/
 
 ### Real BeamNG v0.40 Physics & FMOD Audio Systems
 
-- **🛡️ `Indestructible Engine` &amp; `Indestructible Clutch`:**
+- **`Indestructible Engine` &amp; `Indestructible Clutch`:**
   - **Indestructible Engine:** Prevents catastrophic over-torque (`maxTorqueRating` / `overTorqueDamage`), over-rev (`maxPhysicalAV` / `overRevDamage`), and thermal meltdown blowups while pausing stress wear; cleanly restores factory limits when turned off.
   - **Indestructible Clutch:** Automatically detects **Manual (`frictionClutch`)**, **Centrifugal (`centrifugalClutch`)**, **Dual-Clutch (`dctGearbox`)**, and **Automatic (`torqueConverter`)** drivetrains, raises finite torque capacity + recalculates `calculateInertia()` spring angles (preventing slip and overheating with zero `NaN` on disengage), and restores exact OEM specs when off.
-- **🔊 Advanced Rev Limiter &amp; `LIMITER DELETE`:**
+- **Advanced Rev Limiter &amp; `LIMITER DELETE`:**
   - 8 authentic 2000Hz limiter profiles: `OEM Soft`, `Fuel Cut`, `Fast Rally`, `Slow Chop`, `Gunshot`, `Popcorn (Diesel)`, `Bee*R Stutter`, and **`Limiter Delete`** *(removes redline cut and extends high-RPM breathing curve freely past redline)*.
   - 8 native BeamNG FMOD exhaust sound banks, live cut frequency (`4–28 Hz`), RPM bounce (`40–500 RPM`), flame intensity, and bang volume.
-- **🎺 Aftermarket Exhaust Valve Controller:**
+- **Aftermarket Exhaust Valve Controller:**
   - 6 modes (`Closed`, `Comfort`, `Smart Auto`, `Sport`, `Open Pipe`, `Manual 0–100%`) + 4 FMOD 5-band EQ profiles (`OEM`, `Deep Bass`, `Raspy`, `Raw Pipe`), real `mufflingOffset`/`gainOffset`, and realistic backpressure dyno flow delta.
-- **❄️ Realistic Cold Start Simulation:**
+- **Realistic Cold Start Simulation:**
   - Cools real engine/oil/coolant/exhaust temperatures to ambient climate; models cold cranking duration (including E85/diesel cold volatility), **Startup Flare**, **Catalyst Warm-Up Bark**, cold oil friction, cold enrichment, tailpipe condensation steam, and optional **Cold Engine Guard**.
-- **⛽ Color-Coded Fuel &amp; Purity Physics:**
+- **Color-Coded Fuel &amp; Purity Physics:**
   - **Performance (Blue):** `98/100 RON`, `E85 (105 RON)`, `110 RON Race`, `C16/Meth (118 RON)` *(Diesel: `58 CN`, `65 CN`, `Race + WMI`)*.
   - **Normal (Green):** `95 RON Standard` *(Diesel: `EN590 51 CN`)* + `CLEAN` purity.
   - **Poor (Red):** `91 RON`, `87 RON` *(Diesel: `42 CN`, `38 CN`)* + `AGED`, `DIRTY`, `WATER-MIXED` *(real power loss, detonation knock, misfires, and dirty exhaust smoke)*.
-- **🔧 Engine Wear &amp; Oil Burning:**
+- **Engine Wear &amp; Oil Burning:**
   - Native blue oil-burning smoke (`36/38` particles), live oil consumption (`L/1000km`), audible rod bearing knock (`failure_engine_knock`) on oil starvation/bearing wear, and targeted repairs.
-- **🔔 Native BeamNG Toast Notifications &amp; Compact HUD:**
+- **Native BeamNG Toast Notifications &amp; Compact HUD:**
   - Every setting change fires BeamNG's native icon toast notification (`powerGauge05`, `fuelPumpFilling`, `exhaustMuffler`, `coolantTemp`, `engine`, `transmissionM`, `cogs`) in the active language.
   - Top-right **`-` / `+`** collapses/expands the lower tabs while keeping the top telemetry gauges (large **Oil Temp** + compact **Coolant Temp**, `HP`/`Nm`/`PSI` peak labels) visible as a sleek compact HUD.
 
 ---
 
-## 🚗 Compatibility & Calibration
+## Compatibility & Calibration
 
 ### Engine & Drivetrain Compatibility Matrix
 
 | Engine / Drivetrain Type | Stage 1–3 & MAP | Boost By Gear | Fuel / WMI | Limiter & Valves | Indestructible Shields |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **NA Petrol** | ✅ | ➖ *(Shows Load %)* | ✅ *(87–118 RON / E85)* | ✅ *(Flames + 8 styles)* | ✅ *(Engine + Clutch)* |
-| **Turbo Petrol** | ✅ | ✅ *(Wastegate)* | ✅ *(87–118 RON / E85)* | ✅ *(Flames + 8 styles)* | ✅ *(Engine + Clutch)* |
-| **Turbo Diesel** | ✅ | ✅ *(Wastegate)* | ✅ *(38–65 CN + WMI)* | ✅ *(Popcorn Black Smoke)* | ✅ *(Engine + Clutch)* |
-| **NA Diesel** | ✅ | ➖ | ✅ *(38–65 CN + WMI)* | ✅ *(Popcorn Black Smoke)* | ✅ *(Engine + Clutch)* |
-| **Supercharged (Roots/Screw/Centr.)** | ✅ | ✅ *(Bypass)* | ✅ *(87–118 RON / E85)* | ✅ *(Flames + 8 styles)* | ✅ *(Engine + Clutch)* |
-| **Twincharged** | ✅ | ✅ *(Turbo + SC)* | ✅ *(87–118 RON / E85)* | ✅ *(Flames + 8 styles)* | ✅ *(Engine + Clutch)* |
-| **Manual / DCT / Auto / Centrifugal** | ✅ | ✅ | ✅ | ✅ | ✅ *(`frictionClutch`, `dctGearbox`, `torqueConverter`, `centrifugalClutch`)* |
-| **Electric Vehicles (EV)** | ➖ *(Auto-standby, zero errors)* | ➖ | ➖ | ➖ | ➖ |
+| **NA Petrol** | Yes | — *(Shows Load %)* | Yes *(87–118 RON / E85)* | Yes *(Flames + 8 styles)* | Yes *(Engine + Clutch)* |
+| **Turbo Petrol** | Yes | Yes *(Wastegate)* | Yes *(87–118 RON / E85)* | Yes *(Flames + 8 styles)* | Yes *(Engine + Clutch)* |
+| **Turbo Diesel** | Yes | Yes *(Wastegate)* | Yes *(38–65 CN + WMI)* | Yes *(Popcorn Black Smoke)* | Yes *(Engine + Clutch)* |
+| **NA Diesel** | Yes | — | Yes *(38–65 CN + WMI)* | Yes *(Popcorn Black Smoke)* | Yes *(Engine + Clutch)* |
+| **Supercharged (Roots/Screw/Centr.)** | Yes | Yes *(Bypass)* | Yes *(87–118 RON / E85)* | Yes *(Flames + 8 styles)* | Yes *(Engine + Clutch)* |
+| **Twincharged** | Yes | Yes *(Turbo + SC)* | Yes *(87–118 RON / E85)* | Yes *(Flames + 8 styles)* | Yes *(Engine + Clutch)* |
+| **Manual / DCT / Auto / Centrifugal** | Yes | Yes | Yes | Yes | Yes *(`frictionClutch`, `dctGearbox`, `torqueConverter`, `centrifugalClutch`)* |
+| **Electric Vehicles (EV)** | — *(Auto-standby, zero errors)* | — | — | — | — |
 
-### 📊 Real Vehicle Auto-Calibration Benchmarks (Stock → Stage 3)
+### Real Vehicle Auto-Calibration Benchmarks (Stock → Stage 3)
 
 Measured directly inside BeamNG.drive v0.40's real `combustionEngine.lua` & `turbocharger.lua` / `supercharger.lua` LuaJIT engine — showing non-uniform, vehicle-specific scaling:
 
@@ -160,7 +160,7 @@ Measured directly inside BeamNG.drive v0.40's real `combustionEngine.lua` & `tur
 
 ---
 
-## 🧩 Companion Mod & Mod Compatibility
+## Companion Mod & Mod Compatibility
 
 ### Universal Anti-Lag System (`beamng-als`) Integration
 
@@ -178,7 +178,7 @@ Designed for native co-existence with sibling project [**Universal Anti-Lag Syst
 
 ---
 
-## 📦 Installation
+## Installation
 
 1. Download `universal_ecu_tuner.zip` from [**Releases**](https://github.com/alpperen09/beamng-live-ecu-tuner/releases/latest) *(or build locally with `python scripts/build_mod_zip.py`)*.
 2. Copy the ZIP **without extracting** into your BeamNG.drive user mods folder:
@@ -190,7 +190,7 @@ Designed for native co-existence with sibling project [**Universal Anti-Lag Syst
 
 ---
 
-## ⌨️ Hotkeys
+## Hotkeys
 
 | Key / Menu | Action | Notes |
 | :--- | :--- | :--- |
@@ -201,7 +201,7 @@ Designed for native co-existence with sibling project [**Universal Anti-Lag Syst
 
 ---
 
-## ❓ FAQ & Troubleshooting
+## FAQ & Troubleshooting
 
 <details>
 <summary><strong>UI App doesn't show up or still shows an older UI version after updating?</strong></summary>
@@ -238,7 +238,7 @@ Designed for native co-existence with sibling project [**Universal Anti-Lag Syst
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
 Planned features for upcoming releases (`v1.2+`):
 
@@ -257,7 +257,7 @@ Planned features for upcoming releases (`v1.2+`):
 
 ---
 
-## 📜 Changelog
+## Changelog
 
 <details open>
 <summary><strong>v1.1.0</strong> — Stable Release (Latest)</summary>
@@ -285,7 +285,7 @@ Planned features for upcoming releases (`v1.2+`):
 
 ---
 
-## 🏗️ Architecture, Testing & Contributing
+## Architecture, Testing & Contributing
 
 ```text
 src/
@@ -328,12 +328,12 @@ python scripts/build_mod_zip.py
 
 Feel free to open an [**Issue**](https://github.com/alpperen09/beamng-live-ecu-tuner/issues) for bug reports or feature suggestions. When reporting a bug, please include the vehicle/mod name and any relevant lines from `beamng.log`.
 
-### 📄 License
+### License
 
 This project is licensed under the [MIT License](./LICENSE).
 
 ---
 
 <div align="center">
-  <sub>Built with ❤️ for BeamNG.drive v0.40+ — <a href="./README.md">Türkçe Dokümantasyon</a></sub>
+  <sub>Built for BeamNG.drive v0.40+ — <a href="./README.md">Türkçe Dokümantasyon</a></sub>
 </div>
