@@ -4,7 +4,7 @@ angular.module('beamng.apps')
   const I18N = {
     en: {
       title: 'UNIVERSAL ECU',
-      subtitle: 'AUTO-CALIBRATING POWERTRAIN TUNER v1.0',
+      subtitle: 'AUTO-CALIBRATING POWERTRAIN TUNER v1.1',
       tabSystem: 'SYSTEM',
       tabStages: 'TUNING',
       tabCustom: 'MAP',
@@ -276,7 +276,7 @@ angular.module('beamng.apps')
     },
     tr: {
       title: 'UNIVERSAL ECU',
-      subtitle: 'OTOMATİK KALİBRELİ MOTOR TUNİNG v1.0',
+      subtitle: 'OTOMATİK KALİBRELİ MOTOR TUNİNG v1.1',
       tabSystem: 'SİSTEM',
       tabStages: 'TUNING',
       tabCustom: 'MAP',

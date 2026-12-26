@@ -1,7 +1,7 @@
 {
   "tagid": "universal_ecu_tuner",
   "title": "Universal ECU Tuning System",
-  "version_string": "1.0.0",
+  "version_string": "1.1.0",
   "author": "alpperen09",
-  "description": "Universal auto-calibrating live ECU tuning system for BeamNG.drive v0.40+. Includes Stock/Stage 1-3/Custom maps, Advanced Rev Limiter (customizable cut sound & flames), Realistic Cold Start, Aftermarket Exhaust Valve Controller, Race Fuel Selector, per-gear boost control, live dyno comparison, realistic wear, thermal protection, and persistent vehicle profiles."
+  "description": "Universal auto-calibrating live ECU tuning system for BeamNG.drive v0.40+. Features 10-tab live UI (Tuning, Exhaust, Fuel, Map, Anti-Lag, System, Cold Start, Wear, Boost By Gear, Dyno), Indestructible Engine & Clutch shields, Advanced Rev Limiter with Limiter Delete, Exhaust Valve Controller, Realistic Cold Start, color-coded Fuel & Purity physics, Engine Wear & Oil Burning, native BeamNG notifications, Alt+E UI toggle, and persistent vehicle profiles."
 }
