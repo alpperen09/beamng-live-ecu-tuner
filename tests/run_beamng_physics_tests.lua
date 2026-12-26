@@ -1559,6 +1559,21 @@ do
   local dReset = ecuCl.getDebugState().payload.durability
   check(dReset.indestructibleEngine == false and dReset.indestructibleClutch == false,
     "Factory Reset cleanly disables Indestructible Engine & Clutch and restores stock limits")
+
+  -- 6) Limiter Delete: disables rev limiter cut & extends high-RPM torque curve freely past redline!
+  local ecuLD, devLD = makeEngineVehicle(vehicles.turbo_vivace)
+  ecuLD.setUiLang("tr")
+  local redlineRPM = devLD.maxRPM
+  ecuLD.setRevLimiterConfig({ style = "limiter_delete" }, true)
+  local overRedlineAV = (redlineRPM + 1500) * 0.104719755
+  local thrNoCut = devLD:applyRevLimiter(overRedlineAV, 1.0, 0.0005)
+  local tqOverRedline = devLD.torqueCurve[redlineRPM + 1500] or 0
+  check(devLD.hasRevLimiter == false and thrNoCut == 1.0 and tqOverRedline > 50,
+    string.format("Limiter Delete disables cut at +1500 RPM over redline (thr=%.1f, tq=%.1f Nm)", thrNoCut, tqOverRedline))
+  ecuLD.setRevLimiterConfig({ style = "fast_rally", cutRateHz = 18, rpmDrop = 110 }, false)
+  local thrCutAgain = devLD:applyRevLimiter(overRedlineAV, 1.0, 0.0005)
+  check(devLD.hasRevLimiter == true and thrCutAgain == 0,
+    "Switching away from Limiter Delete cleanly restores active rev limiter cut")
 end
 
 print(string.format("\n========================================"))

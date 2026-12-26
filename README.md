@@ -47,7 +47,7 @@
   - **`Indestructible Engine`:** Yüksek tork (`overTorqueDamage` / `maxTorqueRating`), aşırı devir (`overRevDamage` / `maxPhysicalAV`) ve aşırı ısınma kaynaklı motor patlamasını engeller; kapatıldığında fabrika limitlerini geri yükler.
   - **`Indestructible Clutch`:** Manuel (`frictionClutch`), santrifüj (`centrifugalClutch`), çift kavramalı (`dctGearbox`) ve otomatik (`torqueConverter`) şanzımanlarda yüksek torkta debriyaj sıyırmasını ve yanmasını engeller (`lockTorque` / `converterTorque` + `calculateInertia()` yeniden hesaplaması ile gerçek fizik desteği).
 - **Advanced Rev Limiter (Kesici Sesi Değiştirme — `EGZOZ`):**
-  - 7 gerçekçi 2000Hz devir kesici stili: `OEM Soft`, `OEM Fuel Cut`, `Fast Rally`, `Slow Chop`, `Gunshot & Flames`, `Hardcut Popcorn (Dizel)`, `Bee*R Dual-Stage Stutter`.
+  - 8 gerçekçi 2000Hz devir kesici stili: `OEM Soft`, `OEM Fuel Cut`, `Fast Rally`, `Slow Chop`, `Gunshot & Flames`, `Hardcut Popcorn (Dizel)`, `Bee*R Dual-Stage Stutter` ve **`Limiter Delete`** *(kesici iptal — redline üstü serbest devir)*.
   - 8 gerçek BeamNG FMOD egzoz kesici ses bankası (`Auto`, `Motorsport I4`, `Inline-5 Rally`, `Inline-6 Sport`, `Flat-4 Boxer`, `Deep Crossplane V8`, `Race Gunshot Heavy`, `Hardcut Popcorn`).
   - Canlı ayarlanabilir kesme frekansı (`4–28 Hz`), devir düşüşü (`40–500 RPM`), egzoz alevi yoğunluğu (`continuousAfterFireFuel`), ses seviyesi ve dizelde siyah popcorn dumanı.
 - **Aftermarket Exhaust Valve Controller (Egzoz Valfi Kontrolcüsü — `EGZOZ`):**
@@ -81,7 +81,7 @@
 ## Geliştirme, Test ve Paketleme
 
 ```bash
-# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik ve entegrasyon testleri (142 test)
+# BeamNG.drive v0.40 gerçek LuaJIT + powertrain fizik ve entegrasyon testleri (144 test)
 python tests/run_tests.py
 
 # Kuruluma hazır mod ZIP paketini oluşturma (dist/universal_ecu_tuner.zip)

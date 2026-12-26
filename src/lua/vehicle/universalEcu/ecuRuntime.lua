@@ -59,19 +59,20 @@ local function evalBandMultiplier(rpm, idleRPM, maxRPM, lowMult, midMult, highMu
 end
 
 -- Build real modified device.torqueCurve (0-based integer RPM keys) with redline extension,
--- Race Fuel torque/timing scaling, and Exhaust Valve backpressure/flow factor!
-local function buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg)
+-- Race Fuel torque/timing scaling, Exhaust Valve backpressure/flow factor, and Limiter Delete over-rev tail!
+local function buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg, revCfg)
   local baseCurve = baseline.baseTorqueCurve
   local idleRPM = baseline.idleRPM
   local stockMaxRPM = baseline.maxRPM
   local targetMaxRPM = max(floor(cfg.revLimiterRPM or stockMaxRPM), idleRPM + 500)
   local dropRange = clampVal(baseline.redlineTorqueDropOffRange or 500, 100, targetMaxRPM)
+  local isLimiterDelete = (revCfg and revCfg.style == "limiter_delete") == true
 
   local fuelTorqueMult = raceFuel.getTorqueMultiplier(fuelProfile, baseline)
   local valveFlowMult = exhaustValve.getFlowMultiplier(valveCfg)
   local extraMult = fuelTorqueMult * valveFlowMult
 
-  local isPureStock = (cfg.stageId == "stock") and (abs(extraMult - 1.0) < 0.0005) and (targetMaxRPM == stockMaxRPM)
+  local isPureStock = (cfg.stageId == "stock") and (abs(extraMult - 1.0) < 0.0005) and (targetMaxRPM == stockMaxRPM) and (not isLimiterDelete)
   if isPureStock then
     return safeDeepCopy(baseCurve), max(baseline.baseMaxCurveKey, stockMaxRPM + dropRange * 2)
   end
@@ -123,23 +124,45 @@ local function buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg)
     end
   end
 
-  local dropHalf = floor(targetMaxRPM + dropRange * 0.5)
-  local dropFull = floor(targetMaxRPM + dropRange)
-  local dropZero = floor(targetMaxRPM + dropRange * 2)
-
-  for rpm = targetMaxRPM + 1, dropZero do
-    local val
-    if rpm <= dropHalf then
-      local t = (rpm - targetMaxRPM) / max(dropHalf - targetMaxRPM, 1)
-      val = lastTunedTorque * (1.0 - 0.30 * t)
-    elseif rpm <= dropFull then
-      local t = (rpm - dropHalf) / max(dropFull - dropHalf, 1)
-      val = lastTunedTorque * (0.70 - 0.50 * t)
-    else
-      local t = (rpm - dropFull) / max(dropZero - dropFull, 1)
-      val = lastTunedTorque * (0.20 * (1.0 - t))
+  local dropHalf, dropFull, dropZero
+  if isLimiterDelete then
+    -- Limiter Delete: allow engine to rev freely well past redline with gradual natural VE roll-off
+    local freeTail = max(floor(targetMaxRPM * 0.70), 4500)
+    dropHalf = floor(targetMaxRPM + freeTail * 0.45)
+    dropFull = floor(targetMaxRPM + freeTail * 0.80)
+    dropZero = floor(targetMaxRPM + freeTail)
+    for rpm = targetMaxRPM + 1, dropZero do
+      local val
+      if rpm <= dropHalf then
+        local t = (rpm - targetMaxRPM) / max(dropHalf - targetMaxRPM, 1)
+        val = lastTunedTorque * (1.0 - 0.18 * t)
+      elseif rpm <= dropFull then
+        local t = (rpm - dropHalf) / max(dropFull - dropHalf, 1)
+        val = lastTunedTorque * (0.82 - 0.37 * t)
+      else
+        local t = (rpm - dropFull) / max(dropZero - dropFull, 1)
+        val = lastTunedTorque * (0.45 * (1.0 - t))
+      end
+      newCurve[rpm] = max(val, 0)
     end
-    newCurve[rpm] = max(val, 0)
+  else
+    dropHalf = floor(targetMaxRPM + dropRange * 0.5)
+    dropFull = floor(targetMaxRPM + dropRange)
+    dropZero = floor(targetMaxRPM + dropRange * 2)
+    for rpm = targetMaxRPM + 1, dropZero do
+      local val
+      if rpm <= dropHalf then
+        local t = (rpm - targetMaxRPM) / max(dropHalf - targetMaxRPM, 1)
+        val = lastTunedTorque * (1.0 - 0.30 * t)
+      elseif rpm <= dropFull then
+        local t = (rpm - dropHalf) / max(dropFull - dropHalf, 1)
+        val = lastTunedTorque * (0.70 - 0.50 * t)
+      else
+        local t = (rpm - dropFull) / max(dropZero - dropFull, 1)
+        val = lastTunedTorque * (0.20 * (1.0 - t))
+      end
+      newCurve[rpm] = max(val, 0)
+    end
   end
 
   return newCurve, dropZero
@@ -557,8 +580,8 @@ function M.applyConfiguration(device, baseline, cfg, extras)
   -- 1) Update rev limiter & maxRPM FIRST (turbocharger.init & supercharger.init read device.maxRPM!)
   applyRevLimiter(device, baseline, cfg, revCfg, revState)
 
-  -- 2) Rebuild real engine torque curve with redline extension + Race Fuel + Exhaust Valve flow
-  local newTorqueCurve, maxKey = buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg)
+  -- 2) Rebuild real engine torque curve with redline extension + Race Fuel + Exhaust Valve flow + Limiter Delete tail
+  local newTorqueCurve, maxKey = buildTunedTorqueCurve(baseline, cfg, fuelProfile, valveCfg, revCfg)
   device.torqueCurve = newTorqueCurve
   device.maxAvailableRPM = max(baseline.maxAvailableRPM, maxKey)
   device.idleTorque = device.torqueCurve[floor(device.idleRPM or baseline.idleRPM)] or 0

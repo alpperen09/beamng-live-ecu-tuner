@@ -170,6 +170,8 @@ angular.module('beamng.apps')
       rev_gunshot_flames: 'GUNSHOT',
       rev_popcorn_diesel: 'POPCORN',
       rev_bee_r_stutter: 'BEE*R STUTTER',
+      rev_limiter_delete: 'LIMITER DELETE',
+      revLimiterDeleteNote: 'Rev limiter removed — engine revs freely past redline (enable Indestructible Engine in TUNING to avoid over-rev blowup).',
       valveTitle: 'AFTERMARKET EXHAUST VALVE CONTROLLER',
       valveOpen: 'VALVE OPENING',
       valveTone: 'Exhaust Tone EQ',
@@ -440,6 +442,8 @@ angular.module('beamng.apps')
       rev_gunshot_flames: 'PATLAMALI',
       rev_popcorn_diesel: 'POPCORN',
       rev_bee_r_stutter: 'BEE*R ÇİFT',
+      rev_limiter_delete: 'LIMITER DELETE',
+      revLimiterDeleteNote: 'Devir kesici iptal — motor redline üstüne serbestçe çıkar (patlamayı önlemek için TUNING sekmesinden Indestructible Engine açabilirsiniz).',
       valveTitle: 'AFTERMARKET EGZOZ VALFİ KONTROLCÜSÜ',
       valveOpen: 'VALF AÇIKLIĞI',
       valveTone: 'Egzoz Tonu EQ',
@@ -1842,12 +1846,18 @@ angular.module('beamng.apps')
         <div class="uecu-chip-grid">
           <div class="uecu-chip" ng-repeat="st in revStyles"
                ng-class="{active: revDraft.style === st}"
+               ng-style="st === 'limiter_delete' && revDraft.style === 'limiter_delete' ? {'background':'rgba(220,38,38,0.28)','border-color':'#ef4444','color':'#fca5a5'} : {}"
                ng-click="pickRevStyle(st)">
             {{ tr('rev_' + st) }}
           </div>
         </div>
 
-        <div class="uecu-kv" style="border:none; padding:2px 0;">
+        <div ng-if="revDraft.style === 'limiter_delete'"
+             style="font-size:9.5px; color:#fca5a5; background:rgba(220,38,38,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:5px; padding:5px 7px;">
+          &#9888; {{ tr('revLimiterDeleteNote') }}
+        </div>
+
+        <div class="uecu-kv" style="border:none; padding:2px 0;" ng-if="revDraft.style !== 'limiter_delete'">
           <span>{{ tr('revSoundBank') }}</span>
           <select ng-model="revDraft.soundBank" ng-change="onRevBankChange()" class="uecu-pill-btn" style="background:#141a24; color:#fff;">
             <option value="auto">Auto-Match Engine</option>
@@ -1861,7 +1871,7 @@ angular.module('beamng.apps')
           </select>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 10px;" ng-if="revDraft.style !== 'oem_soft'">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 10px;" ng-if="revDraft.style !== 'oem_soft' && revDraft.style !== 'limiter_delete'">
           <div class="uecu-slider-row">
             <div class="uecu-slider-top"><span>{{ tr('revCutRate') }}</span><strong>{{ revDraft.cutRateHz }} Hz</strong></div>
             <input class="uecu-range" type="range" ng-model="revDraft.cutRateHz" ng-change="onRevSliderChange('cutRateHz')" min="4" max="28" step="1">
@@ -2176,7 +2186,7 @@ angular.module('beamng.apps')
         compact: false
       };
 
-      scope.revStyles = ['oem_soft', 'oem_fuel', 'fast_rally', 'slow_chop', 'gunshot_flames', 'popcorn_diesel', 'bee_r_stutter'];
+      scope.revStyles = ['oem_soft', 'oem_fuel', 'fast_rally', 'slow_chop', 'gunshot_flames', 'popcorn_diesel', 'bee_r_stutter', 'limiter_delete'];
       scope.valveModes = ['closed', 'comfort', 'auto', 'sport', 'open', 'manual'];
       scope.valveTones = ['oem', 'deep', 'raspy', 'straight'];
       scope.wearRateModes = ['off', 'realistic', 'fast', 'extreme'];
@@ -2195,7 +2205,8 @@ angular.module('beamng.apps')
         slow_chop: { cutRateHz: 6, rpmDrop: 360 },
         gunshot_flames: { cutRateHz: 13, rpmDrop: 180 },
         popcorn_diesel: { cutRateHz: 15, rpmDrop: 85 },
-        bee_r_stutter: { cutRateHz: 22, rpmDrop: 95 }
+        bee_r_stutter: { cutRateHz: 22, rpmDrop: 95 },
+        limiter_delete: { cutRateHz: 10, rpmDrop: 60 }
       };
 
       scope.ecu = {
@@ -2935,9 +2946,16 @@ angular.module('beamng.apps')
           scope.revDraft.cutRateHz = REV_DEFAULTS[styleId].cutRateHz;
           scope.revDraft.rpmDrop = REV_DEFAULTS[styleId].rpmDrop;
         }
-        const msg = scope.prefs.lang === 'tr'
-          ? `Devir Kesici: ${scope.tr('rev_' + styleId)} (${scope.revDraft.cutRateHz} Hz)`
-          : `Rev Limiter: ${scope.tr('rev_' + styleId)} (${scope.revDraft.cutRateHz} Hz)`;
+        let msg;
+        if (styleId === 'limiter_delete') {
+          msg = scope.prefs.lang === 'tr'
+            ? 'Devir Kesici: LIMITER DELETE (Kesici İptal)'
+            : 'Rev Limiter: LIMITER DELETE (No Cut)';
+        } else {
+          msg = scope.prefs.lang === 'tr'
+            ? `Devir Kesici: ${scope.tr('rev_' + styleId)} (${scope.revDraft.cutRateHz} Hz)`
+            : `Rev Limiter: ${scope.tr('rev_' + styleId)} (${scope.revDraft.cutRateHz} Hz)`;
+        }
         scope.applyRevDraft(true, msg);
       };
 

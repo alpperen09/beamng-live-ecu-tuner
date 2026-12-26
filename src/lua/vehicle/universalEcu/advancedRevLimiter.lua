@@ -145,6 +145,19 @@ M.STYLES = {
     preCutBandRPM = 220, -- dual-stage stutter starts 220 RPM below redline
     useMultiSample = false,
     pitch = 1.04
+  },
+  limiter_delete = {
+    id = "limiter_delete",
+    cutRateHz = 0,
+    rpmDrop = 0,
+    cutDuty = 0.0,
+    mufflingDelta = 0.0,
+    gainDelta = 0.0,
+    bangChance = 0.0,
+    flameChance = 0.0,
+    preCutBandRPM = 0,
+    useMultiSample = false,
+    pitch = 1.0
   }
 }
 
@@ -224,6 +237,27 @@ function M.install(device, baseline, revCfg, state)
 
   local bank = (cfg.soundBank ~= "auto" and M.SOUND_BANKS[cfg.soundBank]) or pickAutoSoundBank(baseline, style.id)
   state.activeSample = style.useMultiSample and bank.multi or bank.single
+
+  if style.id == "limiter_delete" then
+    device.hasRevLimiter = false
+    device.revLimiterType = "none"
+    device.revLimiterActive = false
+    state.isCutting = false
+    device.applyRevLimiter = function(dev, engineAV, throttle, dt)
+      if dev.isTempRevLimiterActive and dev.tempRevLimiterAV and engineAV > dev.tempRevLimiterAV then
+        local overshoot = max(engineAV - dev.tempRevLimiterAV, 0)
+        local range = max(dev.revLimiterMaxAVOvershoot or (150 * RPM_TO_AV), 1.0)
+        state.isCutting = (overshoot > 0.1 and throttle > 0.05)
+        return max(throttle * (1 - min(overshoot / range, 1)), 0)
+      end
+      dev.revLimiterActive = false
+      state.isCutting = false
+      return throttle
+    end
+    return
+  end
+
+  device.hasRevLimiter = true
 
   if style.id == "oem_soft" then
     device.revLimiterType = "soft"

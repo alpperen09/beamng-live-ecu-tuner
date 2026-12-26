@@ -639,15 +639,27 @@ end
 function M.setRevLimiterConfig(rawCfg, showToast, toastMsg)
   local ctx = getActiveContext()
   if not ctx then return false end
+  local prevStyle = ctx.revCfg and ctx.revCfg.style or nil
   ctx.revCfg = advancedRevLimiter.sanitizeConfig(rawCfg, ctx.baseline)
+  local isDeleteChanged = (prevStyle == "limiter_delete") ~= (ctx.revCfg.style == "limiter_delete")
+  local msg = nil
+  if showToast ~= false then
+    if type(toastMsg) == "string" and toastMsg ~= "" then
+      msg = toastMsg
+    elseif ctx.revCfg.style == "limiter_delete" then
+      msg = isTr() and "Devir Kesici: LIMITER DELETE (Kesici İptal)" or "Rev Limiter: LIMITER DELETE (No Cut)"
+    else
+      msg = isTr()
+        and ("Devir Kesici: " .. string.upper(ctx.revCfg.style) .. " (" .. tostring(ctx.revCfg.cutRateHz) .. " Hz)")
+        or ("Rev Limiter: " .. string.upper(ctx.revCfg.style) .. " (" .. tostring(ctx.revCfg.cutRateHz) .. " Hz)")
+    end
+  end
+  if isDeleteChanged then
+    return applyContextConfig(ctx, ctx.activeConfig, true, showToast ~= false, msg, "vehicle.universalEcu.rev", "exhaustMuffler")
+  end
   advancedRevLimiter.install(ctx.device, ctx.baseline, ctx.revCfg, ctx.revState)
   notifyGESaveProfile(ctx, true)
   if showToast ~= false then
-    local msg = (type(toastMsg) == "string" and toastMsg ~= "") and toastMsg or (
-      isTr()
-        and ("Devir Kesici: " .. string.upper(ctx.revCfg.style) .. " (" .. tostring(ctx.revCfg.cutRateHz) .. " Hz)")
-        or ("Rev Limiter: " .. string.upper(ctx.revCfg.style) .. " (" .. tostring(ctx.revCfg.cutRateHz) .. " Hz)")
-    )
     notify(msg, "vehicle.universalEcu.rev", "exhaustMuffler", 3)
   end
   emitFullStateToUI()
@@ -657,7 +669,7 @@ end
 function M.cycleRevLimiterStyle()
   local ctx = getActiveContext()
   if not ctx then return end
-  local order = {"oem_soft", "oem_fuel", "fast_rally", "slow_chop", "gunshot_flames", "popcorn_diesel", "bee_r_stutter"}
+  local order = {"oem_soft", "oem_fuel", "fast_rally", "slow_chop", "gunshot_flames", "popcorn_diesel", "bee_r_stutter", "limiter_delete"}
   local nextIdx = 1
   for i, id in ipairs(order) do
     if id == ctx.revCfg.style then
