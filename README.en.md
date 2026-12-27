@@ -331,6 +331,8 @@ src/
 
 Verified inside BeamNG.drive v0.40's real LuaJIT 5.1 engine against native `combustionEngine.lua`, `turbocharger.lua`, `supercharger.lua`, `combustionEngineThermals.lua`, `frictionClutch.lua`, `dctGearbox.lua`, `torqueConverter.lua`, and `controlSystems.lua` (**169 automated tests passing**):
 
+On Windows, the test runner detects BeamNG.drive from Steam's registry entry. To override it, run `$env:BEAMNG_DIR = 'E:\Games\BeamNG.drive'` in PowerShell before testing, using your own installation folder containing `Bin64`.
+
 ```bash
 # Run full real BeamNG.drive v0.40 LuaJIT + powertrain & Anti-Lag test suite (169/169)
 python tests/run_tests.py

@@ -12,8 +12,27 @@ import sys
 
 WORKSPACE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC_DIR = os.path.join(WORKSPACE, "src")
-BEAMNG_DIR = r"D:\SteamLibrary\steamapps\common\BeamNG.drive"
-CONSOLE_EXE = os.path.join(BEAMNG_DIR, "Bin64", "console.x64.exe")
+
+def resolve_beamng_paths():
+    directory = os.environ.get("BEAMNG_DIR")
+    if not directory and sys.platform == "win32":
+        import winreg
+
+        key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 284160"
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key,
+                                access=winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as app:
+                directory = winreg.QueryValueEx(app, "InstallLocation")[0]
+        except OSError:
+            pass
+
+    if not directory:
+        sys.exit("BeamNG.drive not found. Set BEAMNG_DIR to the game installation folder.")
+    directory = os.path.abspath(directory)
+    console = os.path.join(directory, "Bin64", "console.x64.exe")
+    if not os.path.isfile(console):
+        sys.exit(f"Missing {console}. Check your BEAMNG_DIR setting.")
+    return directory, console
 
 def lua_long_string(s: str) -> str:
     eq = "="
@@ -60,6 +79,7 @@ def validate_assets():
     print(f"  [PASS] app.js structure valid ({len(js_src)} chars)")
 
 def run_beamng_lua_tests():
+    beamng_dir, console_exe = resolve_beamng_paths()
     # Collect every .lua file under src/
     lua_sources = {}
     for root, _, files in os.walk(SRC_DIR):
@@ -85,8 +105,8 @@ def run_beamng_lua_tests():
 
     try:
         proc = subprocess.run(
-            [CONSOLE_EXE, "file", bundled_path],
-            cwd=BEAMNG_DIR,
+            [console_exe, "file", bundled_path],
+            cwd=beamng_dir,
             capture_output=True,
             text=True,
             encoding="utf-8",

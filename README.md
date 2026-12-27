@@ -331,6 +331,8 @@ src/
 
 Tüm sistem, BeamNG.drive v0.40'ın gerçek `combustionEngine.lua`, `turbocharger.lua`, `supercharger.lua`, `combustionEngineThermals.lua`, `frictionClutch.lua`, `dctGearbox.lua`, `torqueConverter.lua` ve `controlSystems.lua` dosyalarına karşı **169 otomatik LuaJIT testiyle** doğrulanmıştır:
 
+Testler Windows'ta BeamNG.drive kurulum klasörünü Steam'in kayıt defteri girdisinden otomatik bulur. Farklı bir kurulum için testten önce PowerShell'de `$env:BEAMNG_DIR = 'E:\Oyunlar\BeamNG.drive'` komutunu kendi oyun yolunuzla çalıştırın. Klasör `Bin64` dizinini içermelidir.
+
 ```bash
 # BeamNG.drive v0.40 gerçek LuaJIT + powertrain & Anti-Lag fizik testleri (169/169 geçti)
 python tests/run_tests.py
